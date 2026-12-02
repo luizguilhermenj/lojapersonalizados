@@ -379,6 +379,8 @@ app.use('/api', themeRoutes({ store: themeStore, auth, adminOnly }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean(MP_ACCESS_TOKEN), release: process.env.RENDER_GIT_COMMIT || null,
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
+const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
+
 app.get('/api/products', (req, res) => res.json(products()));
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
@@ -400,7 +402,9 @@ app.get('/api/admin/arts/status', auth, adminOnly, async (req, res) => {
 });
 app.get(['/api/squeeze-arts/:product', '/api/product-arts/:product'], async (req, res) => {
   try {
-    const arts = req.params.product === 'camiseta'
+    const { product } = req.params;
+    if (Object.hasOwn(productArts, product)) return res.json(productArts[product]);
+    const arts = product === 'camiseta'
       ? readJson(path.join(DATA_DIR, 'camiseta-arts-index.json'))
       : squeezeArts(req.params.product);
     if (!arts) return res.status(404).json({error: 'Modelo não encontrado.'});
@@ -467,12 +471,16 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
     const orderItems = items.map(item => {
       const product = productMap.get(item.productId);
       if (!product || !Number.isFinite(product.price) || product.price <= 0) throw new Error(`Produto indisponível: ${item.productId}`);
+      const collection = Object.hasOwn(productArts, product.id) ? productArts[product.id] : null;
+      const art = collection?.find(entry => entry.id === item.variationId);
+      if (collection && !art) throw new Error(`Escolha uma arte válida para ${product.name}.`);
       return {
         productId: product.id,
-        name: product.name,
+        name: art ? `${product.name} • ${art.name}` : product.name,
         quantity: Number(item.quantity || 1),
         unitPrice: Number(product.price),
-        image: product.image
+        image: art?.image ?? product.image,
+        ...(art && { variationId: art.id })
       };
     });
     const order = normalizeAdminOrder(recalcOrder({

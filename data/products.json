@@ -8,8 +8,9 @@
     "weightKg": 0.5,
     "description": "Ideal para brindes e ocasiões especiais.",
     "meta": "Vidro • personalização ampla",
-    "image": "/img/products/caneca-chopp.svg",
-    "featured": true
+    "image": "https://res.cloudinary.com/etoqnuvw/image/upload/c_limit,w_640,q_auto,f_auto/v1796238554/Mockup_Artize_em_caneca_de_chopp-4.png",
+    "featured": true,
+    "customizerUrl": "/pages/produto-personalizado.html?produto=caneca-chopp#escolha-arte"
   },
   {
     "id": "caneca-ceramica",
@@ -90,10 +91,11 @@
     "category": "Azulejos",
     "price": 69.9,
     "weightKg": 0.8,
-    "description": "Lembrança afetiva com foto ou arte em formato decorativo.",
+    "description": "Porta-retrato em azulejo com artes da coleção de Natal.",
     "meta": "Azulejo • presenteável",
-    "image": "/img/products/porta-retrato-azulejo.svg",
-    "featured": false
+    "image": "https://res.cloudinary.com/etoqnuvw/image/upload/c_limit,w_640,q_auto,f_auto/v1796240461/01_coracoes_estrelas.jpg",
+    "featured": false,
+    "customizerUrl": "/pages/produto-personalizado.html?produto=porta-retrato-azulejo&categoria=natal#escolha-arte"
   },
   {
     "id": "squeeze-aluminio",

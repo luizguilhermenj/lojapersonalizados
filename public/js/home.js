@@ -13,7 +13,7 @@ const artsRequests = new Map();
 const artCarousels = new Set();
 
 function productImageMarkup(product, index) {
-  if (product.slug === 'caneca-ceramica' || product.category === 'Squeezes' || product.slug === 'relogio-azulejo' || product.slug === 'camiseta') return `
+  if (product.customizerUrl || product.slug === 'caneca-ceramica' || product.category === 'Squeezes' || product.slug === 'relogio-azulejo' || product.slug === 'camiseta') return `
     <section class="product-art-carousel" data-product-art-carousel="${product.slug}" data-product-name="${product.name}" aria-label="Mockups de ${product.name}" aria-roledescription="carrossel">
       <img src="${product.slug === 'caneca-ceramica' ? '/img/artes/caneca-ceramica/pascoa/pascoa-01.webp' : product.image}" alt="${product.name}" width="400" height="400" loading="lazy" decoding="async">
       <div class="product-art-controls">
@@ -80,7 +80,7 @@ function sortProducts(list) {
 }
 
 function productActionMarkup(product) {
-  const route = product.category === 'Squeezes' ? '/pages/squeeze.html?produto=' + product.slug + '#escolha-arte' : PRODUCT_ROUTES[product.slug];
+  const route = product.customizerUrl ?? (product.category === 'Squeezes' ? '/pages/squeeze.html?produto=' + product.slug + '#escolha-arte' : PRODUCT_ROUTES[product.slug]);
   if (route) {
     return `<a class="primary-btn choose-btn" href="${route}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
   }
