@@ -55,7 +55,7 @@ function sortProducts(list) {
 }
 
 function productActionMarkup(product) {
-  const route = PRODUCT_ROUTES[product.slug];
+  const route = product.customizerUrl ?? PRODUCT_ROUTES[product.slug];
   if (route) {
     return `<a class="primary-btn choose-btn" href="${route}">Quero esta</a>`;
   }

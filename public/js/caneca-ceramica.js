@@ -11,13 +11,14 @@ const totalArtsLabel = document.getElementById('totalArtsLabel');
 const addSelectedArtBtn = document.getElementById('addSelectedArtBtn');
 const customizerFeedback = document.getElementById('customizerFeedback');
 
-const baseProduct = {
+const requestedProduct = new URLSearchParams(window.location.search).get('produto');
+let baseProduct = {
   id: 'caneca-ceramica',
   name: 'Caneca de Cerâmica',
   price: 34.9
 };
 
-const THEMES = [
+const ceramicThemes = [
   { id: 'todos', label: 'Todas' },
   { id: 'natal', label: 'Natal' },
   { id: 'pascoa', label: 'Páscoa' },
@@ -29,12 +30,13 @@ const THEMES = [
   { id: 'diversos', label: 'Diversas' }
 ];
 
+let themes = ceramicThemes;
 let arts = [];
 let selectedArt = null;
 let currentTheme = 'todos';
 
 function getThemeLabel(themeId) {
-  return THEMES.find((theme) => theme.id === themeId)?.label || 'Todas';
+  return themes.find((theme) => theme.id === themeId)?.label || 'Todas';
 }
 
 function getThemeCount(themeId) {
@@ -88,8 +90,8 @@ function syncSelectedArt() {
 function renderThemeFilters() {
   if (!themeFilters) return;
 
-  themeFilters.innerHTML = THEMES
-    .filter((theme) => theme.id === 'todos' || theme.id === 'natal' || getThemeCount(theme.id) > 0)
+  themeFilters.innerHTML = themes
+    .filter((theme) => theme.id === 'todos' || (themes === ceramicThemes && theme.id === 'natal') || getThemeCount(theme.id) > 0)
     .map((theme) => `
       <button
         class="chip ${theme.id === currentTheme ? 'active' : ''}"
@@ -163,7 +165,29 @@ function renderArts() {
 
 async function loadArtes() {
   try {
-    const response = await fetch('/api/caneca-ceramica-arts', { cache: 'no-store' });
+    let artsUrl = '/api/caneca-ceramica-arts';
+    if (requestedProduct) {
+      const response = await fetch('/api/products');
+      if (!response.ok) throw new Error('Falha ao carregar produtos.');
+      const products = await response.json();
+      const product = products.find(item => item.id === requestedProduct && item.customizerUrl);
+      if (!product) throw new Error('Produto indisponível.');
+
+      baseProduct = product;
+      document.title = `Artize | ${product.name}`;
+      document.getElementById('productName').textContent = product.name;
+      document.getElementById('productPrice').textContent = new Intl.NumberFormat('pt-BR', {
+        style: 'currency', currency: 'BRL'
+      }).format(product.price);
+      document.querySelector('.summary-copy').textContent = product.description;
+      document.getElementById('priceDetails').textContent = 'Inclui a arte escolhida';
+      document.getElementById('summaryPoints').hidden = true;
+      selectedMockup.src = product.image;
+      selectedMockup.alt = product.name;
+      artsUrl = `/api/products/${encodeURIComponent(product.id)}/arts`;
+    }
+
+    const response = await fetch(artsUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error('Falha ao carregar artes.');
     const payload = await response.json();
 
@@ -172,6 +196,11 @@ async function loadArtes() {
     }
 
     arts = payload;
+    if (requestedProduct) {
+      themes = [...new Map(arts.map(art => [art.theme, { id: art.theme, label: art.themeLabel }])).values()];
+      currentTheme = themes[0].id;
+      themeFilters.hidden = themes.length === 1;
+    }
     selectedArt = arts[0];
     syncSelectedArt();
     renderThemeFilters();
