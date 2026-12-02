@@ -364,7 +364,15 @@ function getUnseenSalesForAdmin(adminUser) {
 ensureAdminTrackingFields();
 
 app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean(MP_ACCESS_TOKEN) }));
+const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
+
 app.get('/api/products', (req, res) => res.json(products()));
+app.get('/api/products/:id/arts', (req, res) => {
+  if (!Object.hasOwn(productArts, req.params.id)) {
+    return res.status(404).json({ error: 'Coleção indisponível.' });
+  }
+  res.json(productArts[req.params.id]);
+});
 const artCatalog = createCatalog({
   enabled: process.env.RENDER !== 'true' && process.env.NODE_ENV !== 'production',
   baseFile: path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json'),
@@ -429,12 +437,16 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
     const orderItems = items.map(item => {
       const product = productMap.get(item.productId);
       if (!product) throw new Error(`Produto não encontrado: ${item.productId}`);
+      const collection = Object.hasOwn(productArts, product.id) ? productArts[product.id] : null;
+      const art = collection?.find(entry => entry.id === item.variationId);
+      if (collection && !art) throw new Error(`Escolha uma arte válida para ${product.name}.`);
       return {
         productId: product.id,
-        name: product.name,
+        name: art ? `${product.name} • ${art.name}` : product.name,
         quantity: Number(item.quantity || 1),
         unitPrice: Number(product.price),
-        image: product.image
+        image: art?.image ?? product.image,
+        ...(art && { variationId: art.id })
       };
     });
     const order = normalizeAdminOrder(recalcOrder({

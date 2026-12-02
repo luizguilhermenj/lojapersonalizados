@@ -25,14 +25,14 @@
       </div>
       <div class="product-summary">
         <span class="eyebrow" id="selectedThemeEyebrow">Coleções temáticas</span>
-        <h1>Caneca de Cerâmica</h1>
+        <h1 id="productName">Caneca de Cerâmica</h1>
         <span class="inventory-pill" id="totalArtsLabel">Carregando artes...</span>
         <p class="summary-copy">Escolha um tema, navegue pelos mockups reais e adicione ao carrinho exatamente a arte desejada. Assim o pedido já segue organizado e sem ruído na produção.</p>
         <div class="summary-price-row">
-          <strong>R$ 34,90</strong>
-          <span>Caneca base + arte da coleção escolhida</span>
+          <strong id="productPrice">R$ 34,90</strong>
+          <span id="priceDetails">Caneca base + arte da coleção escolhida</span>
         </div>
-        <div class="summary-points">
+        <div class="summary-points" id="summaryPoints">
           <span>✔ Cerâmica clássica</span>
           <span>✔ Filtro por tema</span>
           <span>✔ Mockups reais</span>
@@ -43,7 +43,7 @@
           <span id="selectedArtDescription">Assim que você tocar em uma arte, a prévia e os detalhes aparecem aqui.</span>
         </div>
         <div class="cta-row">
-          <button id="addSelectedArtBtn" class="primary-btn" type="button">Adicionar ao carrinho</button>
+          <button id="addSelectedArtBtn" disabled class="primary-btn" type="button">Adicionar ao carrinho</button>
           <a class="ghost-btn" href="/pages/carrinho.html">Ir para o carrinho</a>
         </div>
         <p id="customizerFeedback" class="feedback"></p>

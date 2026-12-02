@@ -104,6 +104,7 @@ test('HTTP endpoint requires authentication and admin role; public API preserves
   await fs.copyFile(new URL('package.json', root), path.join(dir, 'package.json'));
   await fs.symlink(fileURLToPath(new URL('node_modules', root)), path.join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   await fs.mkdir(path.join(dir, 'data'));
+  await fs.copyFile(new URL('data/product-arts.json', root), path.join(dir, 'data', 'product-arts.json'));
   const fixtures = {
     users: [{ id: 'admin', role: 'admin', lastAdminSeenAt: null }, { id: 'buyer', role: 'customer' }],
     sessions: [{ userId: 'admin', token: 'admin-test' }, { userId: 'buyer', token: 'buyer-test' }], orders: [], products: []
@@ -127,6 +128,15 @@ test('HTTP endpoint requires authentication and admin role; public API preserves
   const status = await fetch(`${url}/api/admin/arts/status`, { headers: { Authorization: 'Bearer admin-test' } });
   assert.equal((await status.json()).enabled, false);
   assert.equal((await fetch(`${url}/api/admin/arts/status`)).status, 401);
+  for (const [id, theme] of [['caneca-chopp', 'estampas'], ['porta-retrato-azulejo', 'natal']]) {
+    const response = await fetch(`${url}/api/products/${id}/arts`);
+    assert.equal(response.status, 200);
+    const collection = await response.json();
+    assert.ok(collection.length > 0);
+    assert.ok(collection.every(art => art.theme === theme && art.image.startsWith('https://res.cloudinary.com/')));
+    assert.equal(new Set(collection.map(art => art.id)).size, collection.length);
+  }
+  assert.equal((await fetch(`${url}/api/products/constructor/arts`)).status, 404);
   const catalogResponse = await fetch(`${url}/api/caneca-ceramica-arts`);
   assert.equal(catalogResponse.headers.get('cache-control'), 'no-store');
   const base = JSON.parse(await fs.readFile(new URL('public/data/caneca-ceramica-artes.json', root), 'utf8'));
