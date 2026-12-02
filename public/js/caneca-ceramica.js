@@ -214,20 +214,22 @@ loadMore.addEventListener('click', () => {const firstNew=visibleCount;visibleCou
 
 const shirtPage = document.body.hasAttribute('data-shirt-page');
 const clockPage = document.body.hasAttribute('data-clock-page');
-const productGallery = shirtPage || clockPage || document.body.hasAttribute('data-squeeze-page');
+const customProductPage = document.body.hasAttribute('data-custom-product-page');
+const productGallery = customProductPage || shirtPage || clockPage || document.body.hasAttribute('data-squeeze-page');
 const galleryCategory = shirtPage ? 'Camisetas' : clockPage ? 'Relógios' : 'Squeezes';
-const productSlug = shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || 'squeeze-aluminio';
+const productSlug = shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || (customProductPage ? '' : 'squeeze-aluminio');
 
 async function loadGalleryProduct() {
   const response = await fetch('/api/products');
   if (!response.ok) throw new Error('Catálogo indisponível.');
   const products = await response.json();
-  baseProduct = products.find(product => product.slug === productSlug && (clockPage || product.category === galleryCategory));
+  baseProduct = products.find(product => product.slug === productSlug && (customProductPage ? product.customizerUrl : clockPage || product.category === galleryCategory));
   if (!baseProduct) throw new Error('Modelo não encontrado.');
   const price = baseProduct.price == null ? 'Preço sob consulta' : new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'}).format(baseProduct.price);
   document.title = 'Artize | ' + baseProduct.name;
   document.querySelector('h1').textContent = baseProduct.name;
   document.querySelector('.summary-price-row strong').textContent = price;
+  if (customProductPage) document.querySelector('.summary-copy').textContent = baseProduct.description;
   const mobilePrice = document.querySelector('.mobile-purchase small');
   if (mobilePrice) mobilePrice.textContent = price;
 }
