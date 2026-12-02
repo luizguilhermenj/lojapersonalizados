@@ -79,12 +79,14 @@ function sortProducts(list) {
   return sorted;
 }
 
+function productRoute(product) {
+  if (product.customizerUrl) return product.customizerUrl;
+  if (product.category === 'Squeezes') return `/pages/squeeze.html?produto=${product.slug}#escolha-arte`;
+  return PRODUCT_ROUTES[product.slug];
+}
+
 function productActionMarkup(product) {
-  const route = product.customizerUrl ?? (product.category === 'Squeezes' ? '/pages/squeeze.html?produto=' + product.slug + '#escolha-arte' : PRODUCT_ROUTES[product.slug]);
-  if (route) {
-    return `<a class="primary-btn choose-btn" href="${route}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
-  }
-  return `<button class="ghost-btn soon-btn" type="button" data-name="${product.name}">Em breve</button>`;
+  return `<a class="primary-btn choose-btn" href="${productRoute(product)}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
 }
 
 const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -123,19 +125,10 @@ function renderProducts() {
     .join('') || '<div class="empty-state"><h3>Nenhum presente encontrado</h3><p>Tente outro termo ou selecione outra categoria.</p><button class="ghost-btn" id="clearProductFilters" type="button">Limpar filtros</button></div>';
   document.getElementById('clearProductFilters')?.addEventListener('click', () => {currentCategory='Todos';searchText='';globalSearch.value='';renderChips();renderProducts();});
   productsGrid.querySelectorAll('[data-product-art-carousel]').forEach(startArtCarousel);
-
-  productsGrid.querySelectorAll('.soon-btn').forEach((button) => {
-    button.onclick = () => {
-      button.textContent = 'Logo teremos';
-      window.setTimeout(() => {
-        button.textContent = 'Em breve';
-      }, 1300);
-    };
-  });
 }
 
 async function init() {
-  products = await api('/api/products');
+  products = (await api('/api/products')).filter(product => productRoute(product));
   renderChips();
   renderProducts();
 }
