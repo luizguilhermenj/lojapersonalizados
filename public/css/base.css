@@ -10,3 +10,5 @@
 
 @media(max-width:1100px){.header-inner{grid-template-columns:auto minmax(0,1fr) auto;gap:10px}.search{min-width:0;width:100%}}
 @media(max-width:720px){.container{width:min(calc(100% - 20px),var(--container))}.card{padding:18px}.page-stack{gap:16px;padding:14px 0 28px}.header-inner{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "search search";min-height:60px;padding:8px 0;row-gap:8px}.brand{grid-area:brand;min-width:0}.header-search-wrap{grid-area:search}.brand strong{font-size:.95rem}.brand small{max-width:128px;font-size:.68rem}.header-actions{grid-area:actions;gap:6px}.compact-cart-btn{padding:0 10px;min-width:42px}.compact-cart-btn .cart-icon{font-size:1rem}.compact-cart-btn span:last-child{font-size:.82rem}.menu-label-toggle{padding:0 14px;min-width:90px}.menu-label-toggle em{font-size:.88rem}.ghost-btn,.cart-btn,.primary-btn,button.primary-btn,button.ghost-btn{min-height:42px;padding:0 14px;font-size:.92rem}.sub-header-inner{min-height:54px}.mobile-stack{display:grid}.toolbar.mobile-stack>*{width:100%}}
+
+:is(a,button,input,select):focus-visible{outline:2px solid #1f2937;outline-offset:3px}

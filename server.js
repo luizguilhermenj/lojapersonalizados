@@ -423,25 +423,37 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
   try {
     const { items, shipping, cep } = req.body || {};
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Carrinho vazio.' });
-    if (!shipping?.label || typeof shipping?.price !== 'number') return res.status(400).json({ error: 'Frete inválido.' });
-    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Configure o MP_ACCESS_TOKEN antes de criar pagamentos.' });
+    if (typeof shipping?.id !== 'string') return res.status(400).json({ error: 'Frete inválido.' });
     const productMap = new Map(products().map(item => [item.id, item]));
-    const orderItems = items.map(item => {
-      const product = productMap.get(item.productId);
-      if (!product) throw new Error(`Produto não encontrado: ${item.productId}`);
-      return {
+    const orderItems = [];
+    for (const item of items) {
+      const product = productMap.get(item?.productId);
+      const quantity = Number(item?.quantity ?? 1);
+      if (!product || !Number.isSafeInteger(quantity) || quantity < 1) {
+        return res.status(400).json({ error: 'Confira os produtos e as quantidades do carrinho.' });
+      }
+      orderItems.push({
         productId: product.id,
         name: product.name,
-        quantity: Number(item.quantity || 1),
+        quantity,
         unitPrice: Number(product.price),
         image: product.image
-      };
-    });
+      });
+    }
+
+    const destination = String(cep || '').replace(/\D/g, '');
+    if (destination.length !== 0 && destination.length !== 8) {
+      return res.status(400).json({ error: 'Informe um CEP válido com 8 dígitos.' });
+    }
+    const selectedShipping = shippingQuote(destination, orderItems).options.find(option => option.id === shipping.id);
+    if (!selectedShipping) return res.status(400).json({ error: 'Calcule e selecione um frete válido.' });
+    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Pagamento indisponível neste ambiente.' });
+
     const order = normalizeAdminOrder(recalcOrder({
       id: uuidv4(),
       customer: { id: req.user.id, name: req.user.name, email: req.user.email },
       items: orderItems,
-      shipping: { id: shipping.id, label: shipping.label, price: Number(shipping.price), days: shipping.days, cep: String(cep || ''), origin: 'Londrina/PR' },
+      shipping: { id: selectedShipping.id, label: selectedShipping.label, price: selectedShipping.price, days: selectedShipping.days, cep: destination, origin: 'Londrina/PR' },
       paymentStatus: 'pending',
       orderStatus: 'aguardando_pagamento',
       shippingStatus: 'aguardando_processamento',
@@ -449,12 +461,10 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }));
-    const allOrders = orders();
-    allOrders.unshift(order);
-    saveOrders(allOrders);
-
     const mpItems = order.items.map(item => ({ id: item.productId, title: item.name, quantity: item.quantity, currency_id: 'BRL', unit_price: item.unitPrice }));
-    mpItems.push({ id: `shipping-${order.shipping.id}`, title: order.shipping.label, quantity: 1, currency_id: 'BRL', unit_price: order.shipping.price });
+    if (order.shipping.price > 0) {
+      mpItems.push({ id: `shipping-${order.shipping.id}`, title: order.shipping.label, quantity: 1, currency_id: 'BRL', unit_price: order.shipping.price });
+    }
 
     const client = new MercadoPagoConfig({ accessToken: MP_ACCESS_TOKEN });
     const preference = new Preference(client);
@@ -471,6 +481,12 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
       notification_url: BASE_URL.startsWith('http://localhost') ? undefined : `${BASE_URL}/api/payments/webhook`
     };
     const response = await preference.create({ body });
+    if (!response.init_point && !response.sandbox_init_point) {
+      return res.status(502).json({ error: 'O link para pagamento está indisponível.' });
+    }
+    const allOrders = orders();
+    allOrders.unshift(order);
+    saveOrders(allOrders);
     res.json({ orderId: order.id, initPoint: response.init_point, sandboxInitPoint: response.sandbox_init_point });
   } catch (error) {
     res.status(500).json({ error: error.message || 'Não foi possível gerar o checkout.' });

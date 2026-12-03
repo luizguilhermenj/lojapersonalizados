@@ -1,4 +1,4 @@
-import { addToCart } from '/js/app.js';
+import { addToCart, escapeHtml } from '/js/app.js';
 
 const artGrid = document.getElementById('artGrid');
 const themeFilters = document.getElementById('themeFilters');
@@ -95,6 +95,7 @@ function renderThemeFilters() {
         class="chip ${theme.id === currentTheme ? 'active' : ''}"
         type="button"
         data-theme="${theme.id}"
+        aria-pressed="${theme.id === currentTheme}"
       >
         ${theme.label} (${getThemeCount(theme.id)})
       </button>
@@ -112,13 +113,16 @@ function renderThemeFilters() {
       }
 
       updateThemeUi(filtered.length);
-      renderThemeFilters();
+      themeFilters.querySelectorAll('.chip').forEach(chip => {
+        const isCurrent = chip === button;
+        chip.classList.toggle('active', isCurrent);
+        chip.setAttribute('aria-pressed', String(isCurrent));
+      });
       renderArts();
     });
   });
 }
 
-const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 function thumbnail(image) {
   try {
@@ -139,27 +143,40 @@ function renderArts() {
     return;
   }
 
-  artGrid.innerHTML = filteredArts.map((art) => `
-    <article class="art-card ${art.id === selectedArt?.id ? 'active' : ''}" data-art-id="${escapeHtml(art.id)}">
-      <img src="${escapeHtml(thumbnail(art.image))}" alt="${escapeHtml(art.name)}" loading="lazy" decoding="async" width="440" height="440">
-      <div class="art-body">
-        <h3>${escapeHtml(art.name)}</h3>
-        <p>${escapeHtml(art.description)}</p>
-      </div>
-      <span class="select-pill">${art.id === selectedArt?.id ? 'Selecionada' : 'Toque para escolher'}</span>
-    </article>
-  `).join('');
-
-  artGrid.querySelectorAll('.art-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      const art = arts.find((item) => item.id === card.dataset.artId);
-      if (!art) return;
-      selectedArt = art;
-      syncSelectedArt();
-      renderArts();
-    });
-  });
+  artGrid.innerHTML = filteredArts.map((art) => {
+    const isSelected = art.id === selectedArt?.id;
+    return `
+      <label class="art-card ${isSelected ? 'active' : ''}">
+        <img src="${escapeHtml(art.thumbnail || thumbnail(art.image))}" alt="" loading="lazy" decoding="async" width="440" height="440">
+        <span class="art-body">
+          <strong class="art-name">${escapeHtml(art.name)}</strong>
+          <span class="art-description">${escapeHtml(art.description)}</span>
+        </span>
+        <span class="select-pill">
+          <input class="art-choice" type="radio" name="art" value="${escapeHtml(art.id)}" aria-label="${escapeHtml(art.name)}" ${isSelected ? 'checked' : ''}>
+          <span>${isSelected ? 'Selecionada' : 'Escolher arte'}</span>
+        </span>
+      </label>`;
+  }).join('');
 }
+
+artGrid.addEventListener('change', event => {
+  const choice = event.target;
+  if (!choice.matches('.art-choice')) return;
+  const art = arts.find(item => item.id === choice.value);
+  if (!art) return;
+
+  const previousCard = artGrid.querySelector('.art-card.active');
+  if (previousCard) {
+    previousCard.classList.remove('active');
+    previousCard.querySelector('.select-pill span').textContent = 'Escolher arte';
+  }
+  const selectedCard = choice.closest('.art-card');
+  selectedCard.classList.add('active');
+  selectedCard.querySelector('.select-pill span').textContent = 'Selecionada';
+  selectedArt = art;
+  syncSelectedArt();
+});
 
 async function loadArtes() {
   try {
@@ -193,7 +210,7 @@ addSelectedArtBtn?.addEventListener('click', () => {
     productId: baseProduct.id,
     name: `${baseProduct.name} • ${selectedArt.name}`,
     price: baseProduct.price,
-    image: selectedArt.image,
+    image: selectedArt.thumbnail || thumbnail(selectedArt.image),
     quantity: 1,
     variation: selectedArt.name,
     variationId: selectedArt.id,

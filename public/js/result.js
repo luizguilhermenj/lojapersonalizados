@@ -1,4 +1,4 @@
-import { api, writeCart } from '/js/app.js';
+import { api, escapeHtml, writeCart } from '/js/app.js';
 const statusEl=document.getElementById('resultStatus'); const detailsEl=document.getElementById('orderDetails');
 function formatBRL(v){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v)}
 (async function(){
@@ -14,7 +14,7 @@ function formatBRL(v){return new Intl.NumberFormat('pt-BR',{style:'currency',cur
     const finalStatus = order.paymentStatus || statusParam;
     statusEl.className=`feedback ${finalStatus==='approved'?'success':'info'}`;
     statusEl.textContent = finalStatus==='approved' ? 'Pagamento confirmado com sucesso.' : `Checkout retornou com status: ${finalStatus}`;
-    detailsEl.innerHTML=`<article class="order-card"><header><div><strong>Pedido ${order.id.slice(0,8)}</strong><div class="feedback">${order.customer.name}</div></div><div>${finalStatus==='approved' ? '<span class="status-pill status-approved">aprovado</span>' : ''}</div></header><div class="order-meta"><div><strong>Total</strong><div>${formatBRL(order.total)}</div></div><div><strong>Itens</strong><div>${order.items.map(item=>`${item.quantity}x ${item.name}`).join(', ')}</div></div><div><strong>Frete</strong><div>${order.shipping?.label||'-'}</div></div><div><strong>Pagamento</strong><div>${order.paymentId||paymentId||'-'}</div></div></div>${order.whatsappUrl?`<div class="toolbar"><a class="primary-btn" href="${order.whatsappUrl}" target="_blank" rel="noopener" id="whatsLink">Notificar vendedor ativo</a></div>`:''}</article>`;
+    detailsEl.innerHTML=`<article class="order-card"><header><div><strong>Pedido ${order.id.slice(0,8)}</strong><div class="feedback">${escapeHtml(order.customer.name)}</div></div><div>${finalStatus==='approved' ? '<span class="status-pill status-approved">aprovado</span>' : ''}</div></header><div class="order-meta"><div><strong>Total</strong><div>${formatBRL(order.total)}</div></div><div><strong>Itens</strong><div>${escapeHtml(order.items.map(item=>`${item.quantity}x ${item.name}`).join(', '))}</div></div><div><strong>Frete</strong><div>${escapeHtml(order.shipping?.label||'-')}</div></div><div><strong>Pagamento</strong><div>${escapeHtml(order.paymentId||paymentId||'-')}</div></div></div>${order.whatsappUrl?`<div class="toolbar"><a class="primary-btn" href="${order.whatsappUrl}" target="_blank" rel="noopener" id="whatsLink">Notificar vendedor ativo</a></div>`:''}</article>`;
     if(finalStatus==='approved'){
       writeCart([]);
       localStorage.setItem('artize_payment_refresh', String(Date.now()));

@@ -19,3 +19,6 @@
 .single-action{grid-template-columns:1fr}
 .choose-btn{width:100%}
 .soon-btn{width:100%}
+
+.products-empty{grid-column:1/-1;padding:24px;text-align:center;border:1px dashed var(--line);border-radius:18px;background:var(--surface)}
+.products-empty p{margin:0 0 12px;color:var(--muted)}

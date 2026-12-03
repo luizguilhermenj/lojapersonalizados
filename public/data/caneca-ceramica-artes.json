@@ -5,7 +5,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-01.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-01.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-01.webp"
 },
 {
   "id": "pascoa-02",
@@ -13,7 +14,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-02.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-02.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-02.webp"
 },
 {
   "id": "pascoa-03",
@@ -21,7 +23,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-03.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-03.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-03.webp"
 },
 {
   "id": "pascoa-04",
@@ -29,7 +32,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-04.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-04.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-04.webp"
 },
 {
   "id": "pascoa-05",
@@ -37,7 +41,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-05.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-05.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-05.webp"
 },
 {
   "id": "pascoa-06",
@@ -45,7 +50,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-06.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-06.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-06.webp"
 },
 {
   "id": "pascoa-07",
@@ -53,7 +59,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-07.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-07.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-07.webp"
 },
 {
   "id": "pascoa-08",
@@ -61,7 +68,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-08.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-08.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-08.webp"
 },
 {
   "id": "pascoa-09",
@@ -69,7 +77,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-09.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-09.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-09.webp"
 },
 {
   "id": "pascoa-10",
@@ -77,7 +86,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-10.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-10.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-10.webp"
 },
 {
   "id": "pascoa-11",
@@ -85,7 +95,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-11.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-11.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-11.webp"
 },
 {
   "id": "pascoa-12",
@@ -93,7 +104,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-12.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-12.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-12.webp"
 },
 {
   "id": "pascoa-13",
@@ -101,7 +113,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-13.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-13.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-13.webp"
 },
 {
   "id": "pascoa-14",
@@ -109,7 +122,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-14.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-14.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-14.webp"
 },
 {
   "id": "pascoa-15",
@@ -117,7 +131,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-15.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-15.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-15.webp"
 },
 {
   "id": "pascoa-16",
@@ -125,7 +140,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-16.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-16.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-16.webp"
 },
 {
   "id": "pascoa-17",
@@ -133,7 +149,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-17.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-17.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-17.webp"
 },
 {
   "id": "pascoa-18",
@@ -141,7 +158,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-18.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-18.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-18.webp"
 },
 {
   "id": "pascoa-19",
@@ -149,7 +167,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-19.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-19.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-19.webp"
 },
 {
   "id": "pascoa-20",
@@ -157,7 +176,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-20.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-20.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-20.webp"
 },
 {
   "id": "pascoa-21",
@@ -165,7 +185,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-21.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-21.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-21.webp"
 },
 {
   "id": "pascoa-22",
@@ -173,7 +194,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-22.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-22.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-22.webp"
 },
 {
   "id": "pascoa-23",
@@ -181,7 +203,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-23.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-23.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-23.webp"
 },
 {
   "id": "pascoa-24",
@@ -189,7 +212,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-24.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-24.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-24.webp"
 },
 {
   "id": "pascoa-25",
@@ -197,7 +221,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-25.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-25.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-25.webp"
 },
 {
   "id": "pascoa-26",
@@ -205,7 +230,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-26.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-26.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-26.webp"
 },
 {
   "id": "pascoa-27",
@@ -213,7 +239,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-27.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-27.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-27.webp"
 },
 {
   "id": "pascoa-28",
@@ -221,7 +248,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-28.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-28.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-28.webp"
 },
 {
   "id": "pascoa-29",
@@ -229,7 +257,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-29.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-29.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-29.webp"
 },
 {
   "id": "pascoa-30",
@@ -237,7 +266,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-30.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-30.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-30.webp"
 },
 {
   "id": "pascoa-31",
@@ -245,7 +275,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-31.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-31.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-31.webp"
 },
 {
   "id": "pascoa-32",
@@ -253,7 +284,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-32.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-32.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-32.webp"
 },
 {
   "id": "pascoa-33",
@@ -261,7 +293,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-33.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-33.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-33.webp"
 },
 {
   "id": "pascoa-34",
@@ -269,7 +302,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-34.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-34.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-34.webp"
 },
 {
   "id": "pascoa-35",
@@ -277,7 +311,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-35.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-35.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-35.webp"
 },
 {
   "id": "pascoa-36",
@@ -285,7 +320,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-36.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-36.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-36.webp"
 },
 {
   "id": "pascoa-37",
@@ -293,7 +329,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-37.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-37.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-37.webp"
 },
 {
   "id": "pascoa-38",
@@ -301,7 +338,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-38.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-38.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-38.webp"
 },
 {
   "id": "pascoa-39",
@@ -309,7 +347,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-39.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-39.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-39.webp"
 },
 {
   "id": "pascoa-40",
@@ -317,7 +356,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-40.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-40.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-40.webp"
 },
 {
   "id": "pascoa-41",
@@ -325,7 +365,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-41.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-41.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-41.webp"
 },
 {
   "id": "pascoa-42",
@@ -333,7 +374,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-42.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-42.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-42.webp"
 },
 {
   "id": "pascoa-43",
@@ -341,7 +383,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-43.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-43.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-43.webp"
 },
 {
   "id": "pascoa-44",
@@ -349,7 +392,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-44.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-44.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-44.webp"
 },
 {
   "id": "pascoa-45",
@@ -357,7 +401,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-45.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-45.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-45.webp"
 },
 {
   "id": "pascoa-46",
@@ -365,7 +410,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-46.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-46.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-46.webp"
 },
 {
   "id": "pascoa-47",
@@ -373,7 +419,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-47.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-47.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-47.webp"
 },
 {
   "id": "pascoa-48",
@@ -381,7 +428,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-48.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-48.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-48.webp"
 },
 {
   "id": "pascoa-49",
@@ -389,7 +437,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-49.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-49.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-49.webp"
 },
 {
   "id": "pascoa-50",
@@ -397,7 +446,8 @@
   "description": "Arte temática de Páscoa para caneca de cerâmica.",
   "theme": "pascoa",
   "themeLabel": "Páscoa",
-  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-50.webp"
+  "image": "/img/artes/caneca-ceramica/pascoa/pascoa-50.webp",
+  "thumbnail": "/img/miniaturas/caneca-ceramica/pascoa-50.webp"
 },
   {
     "id": "maes-01",
@@ -405,7 +455,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/0001.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/0001.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-01.webp"
   },
   {
     "id": "maes-02",
@@ -413,7 +464,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/1 (2).png"
+    "image": "/img/artes/caneca-ceramica/maes/1 (2).png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-02.webp"
   },
   {
     "id": "maes-03",
@@ -421,7 +473,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/1.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/1.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-03.webp"
   },
   {
     "id": "maes-04",
@@ -429,7 +482,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/10.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/10.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-04.webp"
   },
   {
     "id": "maes-05",
@@ -437,7 +491,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/11.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/11.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-05.webp"
   },
   {
     "id": "maes-06",
@@ -445,7 +500,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/12.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/12.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-06.webp"
   },
   {
     "id": "maes-07",
@@ -453,7 +509,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/13.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/13.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-07.webp"
   },
   {
     "id": "maes-08",
@@ -461,7 +518,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/14.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/14.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-08.webp"
   },
   {
     "id": "maes-09",
@@ -469,7 +527,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/15.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/15.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-09.webp"
   },
   {
     "id": "maes-10",
@@ -477,7 +536,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/16.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/16.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-10.webp"
   },
   {
     "id": "maes-11",
@@ -485,7 +545,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/17.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/17.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-11.webp"
   },
   {
     "id": "maes-12",
@@ -493,7 +554,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/18.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/18.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-12.webp"
   },
   {
     "id": "maes-13",
@@ -501,7 +563,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/19.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/19.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-13.webp"
   },
   {
     "id": "maes-14",
@@ -509,7 +572,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/2.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/2.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-14.webp"
   },
   {
     "id": "maes-15",
@@ -517,7 +581,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/20.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/20.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-15.webp"
   },
   {
     "id": "maes-16",
@@ -525,7 +590,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/21.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/21.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-16.webp"
   },
   {
     "id": "maes-17",
@@ -533,7 +599,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/22.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/22.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-17.webp"
   },
   {
     "id": "maes-18",
@@ -541,7 +608,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/23.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/23.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-18.webp"
   },
   {
     "id": "maes-19",
@@ -549,7 +617,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/24.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/24.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-19.webp"
   },
   {
     "id": "maes-20",
@@ -557,7 +626,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/25.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/25.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-20.webp"
   },
   {
     "id": "maes-21",
@@ -565,7 +635,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/26.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/26.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-21.webp"
   },
   {
     "id": "maes-22",
@@ -573,7 +644,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/27.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/27.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-22.webp"
   },
   {
     "id": "maes-23",
@@ -581,7 +653,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/28.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/28.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-23.webp"
   },
   {
     "id": "maes-24",
@@ -589,7 +662,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/29.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/29.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-24.webp"
   },
   {
     "id": "maes-25",
@@ -597,7 +671,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/3.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/3.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-25.webp"
   },
   {
     "id": "maes-26",
@@ -605,7 +680,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/30.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/30.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-26.webp"
   },
   {
     "id": "maes-27",
@@ -613,7 +689,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/31.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/31.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-27.webp"
   },
   {
     "id": "maes-28",
@@ -621,7 +698,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/33.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/33.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-28.webp"
   },
   {
     "id": "maes-29",
@@ -629,7 +707,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/34.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/34.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-29.webp"
   },
   {
     "id": "maes-30",
@@ -637,7 +716,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/35.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/35.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-30.webp"
   },
   {
     "id": "maes-31",
@@ -645,7 +725,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/36.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/36.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-31.webp"
   },
   {
     "id": "maes-32",
@@ -653,7 +734,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/37.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/37.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-32.webp"
   },
   {
     "id": "maes-33",
@@ -661,7 +743,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/38.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/38.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-33.webp"
   },
   {
     "id": "maes-34",
@@ -669,7 +752,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/39.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/39.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-34.webp"
   },
   {
     "id": "maes-35",
@@ -677,7 +761,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/4.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/4.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-35.webp"
   },
   {
     "id": "maes-36",
@@ -685,7 +770,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/40.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/40.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-36.webp"
   },
   {
     "id": "maes-37",
@@ -693,7 +779,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/41.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/41.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-37.webp"
   },
   {
     "id": "maes-38",
@@ -701,7 +788,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/42.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/42.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-38.webp"
   },
   {
     "id": "maes-39",
@@ -709,7 +797,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/43.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/43.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-39.webp"
   },
   {
     "id": "maes-40",
@@ -717,7 +806,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/44.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/44.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-40.webp"
   },
   {
     "id": "maes-41",
@@ -725,7 +815,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/45.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/45.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-41.webp"
   },
   {
     "id": "maes-42",
@@ -733,7 +824,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/46.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/46.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-42.webp"
   },
   {
     "id": "maes-43",
@@ -741,7 +833,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/47.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/47.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-43.webp"
   },
   {
     "id": "maes-44",
@@ -749,7 +842,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/5.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/5.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-44.webp"
   },
   {
     "id": "maes-45",
@@ -757,7 +851,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/6.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/6.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-45.webp"
   },
   {
     "id": "maes-46",
@@ -765,7 +860,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/7.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/7.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-46.webp"
   },
   {
     "id": "maes-47",
@@ -773,7 +869,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/8.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/8.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-47.webp"
   },
   {
     "id": "maes-48",
@@ -781,7 +878,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/9.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/9.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-48.webp"
   },
   {
     "id": "maes-49",
@@ -789,7 +887,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/e162.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/e162.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-49.webp"
   },
   {
     "id": "maes-50",
@@ -797,7 +896,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/kit 1.png"
+    "image": "/img/artes/caneca-ceramica/maes/kit 1.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-50.webp"
   },
   {
     "id": "maes-51",
@@ -805,7 +905,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492288473257.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492288473257.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-51.webp"
   },
   {
     "id": "maes-52",
@@ -813,7 +914,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492288498386.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492288498386.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-52.webp"
   },
   {
     "id": "maes-53",
@@ -821,7 +923,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492288585822.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492288585822.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-53.webp"
   },
   {
     "id": "maes-54",
@@ -829,7 +932,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492288620019 copiar.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492288620019 copiar.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-54.webp"
   },
   {
     "id": "maes-55",
@@ -837,7 +941,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492288620019.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492288620019.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-55.webp"
   },
   {
     "id": "maes-56",
@@ -845,7 +950,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289268204.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289268204.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-56.webp"
   },
   {
     "id": "maes-57",
@@ -853,7 +959,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289286418.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289286418.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-57.webp"
   },
   {
     "id": "maes-58",
@@ -861,7 +968,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289297041.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289297041.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-58.webp"
   },
   {
     "id": "maes-59",
@@ -869,7 +977,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289316418.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289316418.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-59.webp"
   },
   {
     "id": "maes-60",
@@ -877,7 +986,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289328847.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289328847.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-60.webp"
   },
   {
     "id": "maes-61",
@@ -885,7 +995,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/mockup1492289339657.png"
+    "image": "/img/artes/caneca-ceramica/maes/mockup1492289339657.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-61.webp"
   },
   {
     "id": "maes-62",
@@ -893,7 +1004,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/Q30.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/Q30.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-62.webp"
   },
   {
     "id": "maes-63",
@@ -901,7 +1013,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/t133.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/t133.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-63.webp"
   },
   {
     "id": "maes-64",
@@ -909,7 +1022,8 @@
     "description": "Arte temática para Dia das Mães na caneca de cerâmica.",
     "theme": "maes",
     "themeLabel": "Dia das Mães",
-    "image": "/img/artes/caneca-ceramica/maes/v107.jpg"
+    "image": "/img/artes/caneca-ceramica/maes/v107.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/maes-64.webp"
   },
   {
     "id": "namorados-01",
@@ -917,7 +1031,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/01 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/01 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-01.webp"
   },
   {
     "id": "namorados-02",
@@ -925,7 +1040,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/02 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/02 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-02.webp"
   },
   {
     "id": "namorados-03",
@@ -933,7 +1049,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/03 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/03 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-03.webp"
   },
   {
     "id": "namorados-04",
@@ -941,7 +1058,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/04 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/04 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-04.webp"
   },
   {
     "id": "namorados-05",
@@ -949,7 +1067,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/05 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/05 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-05.webp"
   },
   {
     "id": "namorados-06",
@@ -957,7 +1076,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/06 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/06 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-06.webp"
   },
   {
     "id": "namorados-07",
@@ -965,7 +1085,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/07 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/07 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-07.webp"
   },
   {
     "id": "namorados-08",
@@ -973,7 +1094,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/08 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/08 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-08.webp"
   },
   {
     "id": "namorados-09",
@@ -981,7 +1103,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/09 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/09 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-09.webp"
   },
   {
     "id": "namorados-10",
@@ -989,7 +1112,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/10 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/10 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-10.webp"
   },
   {
     "id": "namorados-11",
@@ -997,7 +1121,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/11 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/11 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-11.webp"
   },
   {
     "id": "namorados-12",
@@ -1005,7 +1130,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/12 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/12 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-12.webp"
   },
   {
     "id": "namorados-13",
@@ -1013,7 +1139,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/13 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/13 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-13.webp"
   },
   {
     "id": "namorados-14",
@@ -1021,7 +1148,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/14 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/14 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-14.webp"
   },
   {
     "id": "namorados-15",
@@ -1029,7 +1157,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/15 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/15 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-15.webp"
   },
   {
     "id": "namorados-16",
@@ -1037,7 +1166,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/16 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/16 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-16.webp"
   },
   {
     "id": "namorados-17",
@@ -1045,7 +1175,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/17 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/17 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-17.webp"
   },
   {
     "id": "namorados-18",
@@ -1053,7 +1184,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/17-B MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/17-B MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-18.webp"
   },
   {
     "id": "namorados-19",
@@ -1061,7 +1193,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/18 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/18 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-19.webp"
   },
   {
     "id": "namorados-20",
@@ -1069,7 +1202,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/19 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/19 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-20.webp"
   },
   {
     "id": "namorados-21",
@@ -1077,7 +1211,8 @@
     "description": "Arte temática para Dia dos Namorados na caneca de cerâmica.",
     "theme": "namorados",
     "themeLabel": "Dia dos Namorados",
-    "image": "/img/artes/caneca-ceramica/namorados/20 MOCKUP.jpg"
+    "image": "/img/artes/caneca-ceramica/namorados/20 MOCKUP.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/namorados-21.webp"
   },
   {
     "id": "paes-01",
@@ -1085,7 +1220,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/01.png"
+    "image": "/img/artes/caneca-ceramica/paes/01.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-01.webp"
   },
   {
     "id": "paes-02",
@@ -1093,7 +1229,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/02.png"
+    "image": "/img/artes/caneca-ceramica/paes/02.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-02.webp"
   },
   {
     "id": "paes-03",
@@ -1101,7 +1238,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/03.png"
+    "image": "/img/artes/caneca-ceramica/paes/03.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-03.webp"
   },
   {
     "id": "paes-04",
@@ -1109,7 +1247,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/04.png"
+    "image": "/img/artes/caneca-ceramica/paes/04.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-04.webp"
   },
   {
     "id": "paes-05",
@@ -1117,7 +1256,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/05.png"
+    "image": "/img/artes/caneca-ceramica/paes/05.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-05.webp"
   },
   {
     "id": "paes-06",
@@ -1125,7 +1265,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/06.png"
+    "image": "/img/artes/caneca-ceramica/paes/06.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-06.webp"
   },
   {
     "id": "paes-07",
@@ -1133,7 +1274,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/07.png"
+    "image": "/img/artes/caneca-ceramica/paes/07.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-07.webp"
   },
   {
     "id": "paes-08",
@@ -1141,7 +1283,8 @@
     "description": "Arte temática para Dia dos Pais na caneca de cerâmica.",
     "theme": "paes",
     "themeLabel": "Dia dos Pais",
-    "image": "/img/artes/caneca-ceramica/paes/08.png"
+    "image": "/img/artes/caneca-ceramica/paes/08.png",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/paes-08.webp"
   },
   {
     "id": "avos-01",
@@ -1149,7 +1292,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/1.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/1.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-01.webp"
   },
   {
     "id": "avos-02",
@@ -1157,7 +1301,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/12.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/12.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-02.webp"
   },
   {
     "id": "avos-03",
@@ -1165,7 +1310,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/13.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/13.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-03.webp"
   },
   {
     "id": "avos-04",
@@ -1173,7 +1319,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/14.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/14.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-04.webp"
   },
   {
     "id": "avos-05",
@@ -1181,7 +1328,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/15.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/15.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-05.webp"
   },
   {
     "id": "avos-06",
@@ -1189,7 +1337,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/2.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/2.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-06.webp"
   },
   {
     "id": "avos-07",
@@ -1197,7 +1346,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/33.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/33.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-07.webp"
   },
   {
     "id": "avos-08",
@@ -1205,7 +1355,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/4.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/4.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-08.webp"
   },
   {
     "id": "avos-09",
@@ -1213,7 +1364,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/5.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/5.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-09.webp"
   },
   {
     "id": "avos-10",
@@ -1221,7 +1373,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/55522.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/55522.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-10.webp"
   },
   {
     "id": "avos-11",
@@ -1229,7 +1382,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/6.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/6.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-11.webp"
   },
   {
     "id": "avos-12",
@@ -1237,7 +1391,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/7.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/7.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-12.webp"
   },
   {
     "id": "avos-13",
@@ -1245,7 +1400,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/8.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/8.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-13.webp"
   },
   {
     "id": "avos-14",
@@ -1253,7 +1409,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/8899.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/8899.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-14.webp"
   },
   {
     "id": "avos-15",
@@ -1261,7 +1418,8 @@
     "description": "Arte temática para Dia dos Avós na caneca de cerâmica.",
     "theme": "avos",
     "themeLabel": "Dia dos Avós",
-    "image": "/img/artes/caneca-ceramica/avos/89898.jpg"
+    "image": "/img/artes/caneca-ceramica/avos/89898.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/avos-15.webp"
   },
   {
     "id": "flores-01",
@@ -1269,7 +1427,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/10055.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/10055.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-01.webp"
   },
   {
     "id": "flores-02",
@@ -1277,7 +1436,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/10074.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/10074.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-02.webp"
   },
   {
     "id": "flores-03",
@@ -1285,7 +1445,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/10366.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/10366.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-03.webp"
   },
   {
     "id": "flores-04",
@@ -1293,7 +1454,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/12535.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/12535.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-04.webp"
   },
   {
     "id": "flores-05",
@@ -1301,7 +1463,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/14120.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/14120.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-05.webp"
   },
   {
     "id": "flores-06",
@@ -1309,7 +1472,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/1507.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/1507.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-06.webp"
   },
   {
     "id": "flores-07",
@@ -1317,7 +1481,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/15749.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/15749.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-07.webp"
   },
   {
     "id": "flores-08",
@@ -1325,7 +1490,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/16517.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/16517.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-08.webp"
   },
   {
     "id": "flores-09",
@@ -1333,7 +1499,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/18961.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/18961.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-09.webp"
   },
   {
     "id": "flores-10",
@@ -1341,7 +1508,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/21607.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/21607.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-10.webp"
   },
   {
     "id": "flores-11",
@@ -1349,7 +1517,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/22225.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/22225.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-11.webp"
   },
   {
     "id": "flores-12",
@@ -1357,7 +1526,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/22697.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/22697.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-12.webp"
   },
   {
     "id": "flores-13",
@@ -1365,7 +1535,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/23763.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/23763.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-13.webp"
   },
   {
     "id": "flores-14",
@@ -1373,7 +1544,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/28059.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/28059.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-14.webp"
   },
   {
     "id": "flores-15",
@@ -1381,7 +1553,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/28615.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/28615.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-15.webp"
   },
   {
     "id": "flores-16",
@@ -1389,7 +1562,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/29693.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/29693.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-16.webp"
   },
   {
     "id": "flores-17",
@@ -1397,7 +1571,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/30506.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/30506.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-17.webp"
   },
   {
     "id": "flores-18",
@@ -1405,7 +1580,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/3400.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/3400.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-18.webp"
   },
   {
     "id": "flores-19",
@@ -1413,7 +1589,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/3521.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/3521.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-19.webp"
   },
   {
     "id": "flores-20",
@@ -1421,7 +1598,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/4624.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/4624.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-20.webp"
   },
   {
     "id": "flores-21",
@@ -1429,7 +1607,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/9044.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/9044.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-21.webp"
   },
   {
     "id": "flores-22",
@@ -1437,7 +1616,8 @@
     "description": "Arte floral para caneca de cerâmica.",
     "theme": "flores",
     "themeLabel": "Cactus e Flores",
-    "image": "/img/artes/caneca-ceramica/flores/9697.jpg"
+    "image": "/img/artes/caneca-ceramica/flores/9697.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/flores-22.webp"
   },
   {
     "id": "diversos-01",
@@ -1445,7 +1625,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/1507.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/1507.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-01.webp"
   },
   {
     "id": "diversos-02",
@@ -1453,7 +1634,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/3400.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/3400.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-02.webp"
   },
   {
     "id": "diversos-03",
@@ -1461,7 +1643,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/3521.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/3521.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-03.webp"
   },
   {
     "id": "diversos-04",
@@ -1469,7 +1652,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/4624.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/4624.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-04.webp"
   },
   {
     "id": "diversos-05",
@@ -1477,7 +1661,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/9044.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/9044.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-05.webp"
   },
   {
     "id": "diversos-06",
@@ -1485,7 +1670,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/9697.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/9697.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-06.webp"
   },
   {
     "id": "diversos-07",
@@ -1493,7 +1679,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/10055.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/10055.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-07.webp"
   },
   {
     "id": "diversos-08",
@@ -1501,7 +1688,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/10074.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/10074.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-08.webp"
   },
   {
     "id": "diversos-09",
@@ -1509,7 +1697,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/10366.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/10366.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-09.webp"
   },
   {
     "id": "diversos-10",
@@ -1517,7 +1706,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/12535.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/12535.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-10.webp"
   },
   {
     "id": "diversos-11",
@@ -1525,7 +1715,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 01 CANECA FOFINHA ROSA.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 01 CANECA FOFINHA ROSA.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-11.webp"
   },
   {
     "id": "diversos-12",
@@ -1533,7 +1724,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 02 CANECA FOFINHA AZUL.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 02 CANECA FOFINHA AZUL.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-12.webp"
   },
   {
     "id": "diversos-13",
@@ -1541,7 +1733,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 03 CANECA FOFINHA AMARELA.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 03 CANECA FOFINHA AMARELA.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-13.webp"
   },
   {
     "id": "diversos-14",
@@ -1549,7 +1742,8 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 04 CANECA FOFINHA ROXA.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 04 CANECA FOFINHA ROXA.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-14.webp"
   },
   {
     "id": "diversos-15",
@@ -1557,6 +1751,7 @@
     "description": "Arte diversa para caneca de cerâmica.",
     "theme": "diversos",
     "themeLabel": "Diversas",
-    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 05 CANECA FOFINHA CINZA.jpg"
+    "image": "/img/artes/caneca-ceramica/diversos/MOCKUP 05 CANECA FOFINHA CINZA.jpg",
+    "thumbnail": "/img/miniaturas/caneca-ceramica/diversos-15.webp"
   }
 ]

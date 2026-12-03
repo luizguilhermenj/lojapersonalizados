@@ -4,10 +4,10 @@
   <section class="card"><div class="section-head"><h1>Seu carrinho</h1><p>Revise itens, calcule frete e siga para o Checkout Pro.</p></div><div id="cartItems" class="stack"></div></section>
   <aside class="card summary-panel">
     <h2>Resumo</h2>
-    <div class="stack compact"><label>CEP de destino<input id="cepInput" class="field" placeholder="00000-000"></label><button id="quoteShippingBtn" class="ghost-btn" type="button">Calcular frete</button><div id="shippingOptions" class="stack compact"></div></div>
-    <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">R$ 0,00</strong></div><div class="total-row"><span>Total</span><strong id="totalValue">R$ 0,00</strong></div></div>
-    <button id="checkoutBtn" class="primary-btn" type="button">Ir para pagamento</button>
-    <p id="cartFeedback" class="feedback"></p>
+    <div class="stack compact"><label>CEP de destino<input id="cepInput" class="field" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code"></label><button id="quoteShippingBtn" disabled class="ghost-btn" type="button">Calcular frete</button><fieldset id="shippingOptions" class="stack compact" aria-label="Opções de entrega"></fieldset></div>
+    <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">A calcular</strong></div><div class="total-row"><span>Total</span><strong id="totalValue">—</strong></div></div>
+    <button id="checkoutBtn" disabled class="primary-btn" type="button">Ir para pagamento</button>
+    <p id="cartFeedback" class="feedback" role="status"></p>
   </aside>
 </main>
 <script type="module" src="/js/app.js"></script><script type="module" src="/js/cart.js"></script></body></html>

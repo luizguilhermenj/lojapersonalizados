@@ -68,6 +68,23 @@ function renderProducts() {
     return (currentCategory === 'Todos' || product.category === currentCategory) && haystack.includes(searchText.toLowerCase());
   });
 
+  if (!list.length) {
+    productsGrid.innerHTML = `
+      <div class="products-empty">
+        <p role="status">Nenhum produto encontrado.</p>
+        <button class="ghost-btn" type="button">Limpar filtros</button>
+      </div>`;
+    productsGrid.querySelector('button').addEventListener('click', () => {
+      currentCategory = 'Todos';
+      searchText = '';
+      globalSearch.value = '';
+      renderChips();
+      renderProducts();
+      globalSearch.focus();
+    });
+    return;
+  }
+
   list = sortProducts(list);
 
   productsGrid.innerHTML = list
@@ -207,5 +224,8 @@ globalSearch?.addEventListener('input', (event) => {
 sortSelect?.addEventListener('change', renderProducts);
 
 init().catch((error) => {
-  productsGrid.innerHTML = `<p class="feedback error">${error.message}</p>`;
+  const feedback = document.createElement('p');
+  feedback.className = 'feedback error';
+  feedback.textContent = error.message;
+  productsGrid.replaceChildren(feedback);
 });
