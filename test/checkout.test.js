@@ -257,8 +257,12 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.goto(base + '/pages/home.html', { waitUntil: 'domcontentloaded' });
         await page.locator('.product-card .choose-btn').first().waitFor();
         const cards = await page.locator('.product-card .choose-btn').evaluateAll(links =>
-          links.map(link => ({ href: link.href, requiresQuote: link.textContent === 'Consultar preço' })));
+          links.map(link => ({
+            href: link.href, label: link.textContent.trim(),
+            requiresQuote: link.closest('.product-card').querySelector('.price').textContent === 'Preço sob consulta'
+          })));
         assert.equal(cards.length, 8);
+        assert.ok(cards.every(card => card.label === 'Ver +'));
         for (const card of cards) {
           await page.goto(card.href, { waitUntil: 'domcontentloaded' });
           await page.locator('.art-card').first().waitFor();
