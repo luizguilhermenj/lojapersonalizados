@@ -238,7 +238,7 @@ function createCard(art) {
     const cart = document.createElement('button');
     Object.assign(cart, { type: 'button', className: 'primary-btn art-card-buy' });
     cart.setAttribute('aria-label', `Adicionar ao carrinho: ${artLabel(art)}`);
-    cart.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 4h2.8l2.1 9.6a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/></svg>';
+    cart.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2.5 4h2.8l2.1 9.6a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/></svg>';
     cart.addEventListener('click', () => showArtDialog(art, true));
     actions.append(cart);
   }

@@ -22,9 +22,29 @@
 .product-quantity button {min-width:36px;min-height:44px;padding:4px}
 
 .art-card {cursor:default}
-.art-card-actions {display:grid;grid-template-columns:minmax(0, 1fr) auto;gap:6px;padding:8px;width:100%}
-.art-card-actions button {min-height:44px;padding:6px;font-size:.82rem}
-.art-card-actions .art-card-buy {min-width:44px;display:grid;place-items:center}
+.art-card-actions {
+  display:grid;
+  grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr);
+  gap:8px;
+  padding:10px;
+  width:100%;
+}
+.art-card-actions button {
+  min-height:50px;
+  min-width:0;
+  padding:6px;
+  border-radius:14px;
+  font-size:.85rem;
+}
+.art-card-actions button:only-child {grid-column:1/-1}
+.art-card-actions .art-card-buy {display:grid;place-items:center}
+.art-card-actions button:focus-visible {
+  outline:2px solid var(--text);
+  outline-offset:2px;
+}
+@media(min-width:48rem){
+  .art-card-actions {grid-template-columns:minmax(0, 1fr) minmax(60px, 32%)}
+}
 .art-dialog {width:min(32rem, calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--text)}
 .art-dialog::backdrop {background:rgb(15 23 42 / .65)}
 .art-dialog-heading {display:flex;align-items:start;justify-content:space-between;gap:10px}
