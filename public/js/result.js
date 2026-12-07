@@ -36,6 +36,7 @@ function showOrder(order) {
   details.innerHTML = `<article class="order-card">
     <header><strong>Pedido ${escapeHtml(order.id.slice(0, 8))}</strong></header>
     <div class="order-meta">
+      ${order.discount ? `<div><strong>Desconto</strong><div>${escapeHtml(order.couponCode)} · − ${BRL.format(order.discount)}</div></div>` : ''}
       <div><strong>Total</strong><div>${BRL.format(order.total)}</div></div>
       <div><strong>Itens</strong><div>${escapeHtml(order.items.map(item => `${item.quantity}x ${item.name}`).join(', '))}</div></div>
       ${order.productionDays ? `<div><strong>Prazo de confecção</strong><div>Até ${businessDays(order.productionDays)} após o pagamento</div></div>` : ''}

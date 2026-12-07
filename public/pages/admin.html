@@ -43,7 +43,7 @@
     <a class="back-link" href="/pages/home.html">← Voltar para loja</a>
 
     <header class="admin-page-heading"><div><p class="admin-eyebrow">Área de gestão</p><h1>Painel administrativo</h1><p>Pedidos e identidade da loja em um só lugar.</p></div><a class="ghost-btn" href="/pages/pedidos.html">Visão do cliente</a></header>
-    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#productionPanel">Prazos de confecção</a><a href="#appearancePanel">Aparência e Temas</a></nav>
+    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#commercePanel">Preços e cupons</a><a href="#productionPanel">Prazos de confecção</a><a href="#appearancePanel">Aparência e Temas</a></nav>
     <section class="card" id="ordersPanel" aria-labelledby="ordersTitle">
       <div class="section-head">
         <div>
@@ -68,6 +68,24 @@
       <div id="adminOrders" class="stack"></div>
       <p id="adminFeedback" class="feedback" role="status" aria-live="polite"></p>
     </section>
+    <section class="card" id="commercePanel" aria-labelledby="commerceTitle">
+      <h2 id="commerceTitle">Preços e cupons</h2>
+      <p id="commerceStorage" hidden>Configure um diretório persistente no Render para manter os ajustes entre deploys.</p>
+      <h3>Preços do catálogo</h3>
+      <div class="stack compact" id="adminPrices"></div>
+      <h3>Cupons</h3>
+      <p>Use um cupom por pedido. O desconto incide sobre os produtos.</p>
+      <form id="adminCouponForm" class="stack compact">
+        <label>Código<input class="field" name="code" required minlength="3" maxlength="32" autocapitalize="characters" placeholder="Ex.: NATAL10"></label>
+        <label>Tipo<select class="field" name="type"><option value="percent">Porcentagem</option><option value="fixed">Valor fixo em reais</option></select></label>
+        <label>Valor do desconto<input class="field" name="value" required inputmode="decimal"></label>
+        <label><input type="checkbox" name="active" checked> Cupom ativo</label>
+        <div class="toolbar"><button type="submit" class="primary-btn">Salvar cupom</button><button type="reset" class="ghost-btn">Novo cupom</button></div>
+      </form>
+      <ul id="adminCoupons"></ul>
+      <p class="feedback" id="commerceFeedback" role="status"></p>
+    </section>
+
     <section class="card" id="productionPanel" aria-labelledby="productionTitle">
       <h2 id="productionTitle">Prazos de confecção</h2>
       <p id="productionDefault"></p>
@@ -144,6 +162,7 @@
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/admin.js"></script>
   <script type="module" src="/js/admin-production.js"></script>
+  <script type="module" src="/js/admin-commerce.js"></script>
   <script type="module" src="/js/admin-themes.js"></script>
 <!-- artize:footer -->
 <footer class="site-footer" id="siteFooter">

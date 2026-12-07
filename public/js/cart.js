@@ -1,6 +1,12 @@
 import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays } from '/js/app.js';
 
 const cartItems = document.getElementById('cartItems');
+const couponForm = document.getElementById('couponForm');
+const couponInput = document.getElementById('couponInput');
+const removeCoupon = document.getElementById('removeCoupon');
+const discountRow = document.getElementById('discountRow');
+const discountLabel = document.getElementById('discountLabel');
+const discountValue = document.getElementById('discountValue');
 const subtotalValue = document.getElementById('subtotalValue');
 const shippingValue = document.getElementById('shippingValue');
 const totalValue = document.getElementById('totalValue');
@@ -18,10 +24,12 @@ let quote;
 let selectedShipping;
 let quoteRevision = 0;
 let openingCheckout = false;
+let quotePending = false;
+let appliedCoupon = '';
 const returnDraftKey = 'artize_cart_login_draft';
 
 function goToLogin() {
-  sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id }));
+  sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id, coupon: appliedCoupon }));
   location.assign(loginPath('/pages/carrinho.html'));
 }
 
@@ -35,13 +43,19 @@ function updateTotals() {
   const subtotal = quote?.subtotal ?? cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
   subtotalValue.textContent = BRL.format(subtotal);
   shippingValue.textContent = selectedShipping ? BRL.format(selectedShipping.price) : '—';
-  totalValue.textContent = BRL.format(subtotal + (selectedShipping?.price ?? 0));
+  const discount = quote?.discount ?? 0;
+  discountRow.hidden = !discount;
+  discountLabel.textContent = quote?.couponCode ? `Cupom ${quote.couponCode}` : 'Desconto';
+  discountValue.textContent = '− ' + BRL.format(discount);
+  removeCoupon.hidden = !appliedCoupon;
+  totalValue.textContent = BRL.format(subtotal - discount + (selectedShipping?.price ?? 0));
   address.hidden = !selectedShipping || selectedShipping.id === 'pickup';
-  checkout.disabled = !cart.length || openingCheckout;
+  checkout.disabled = !cart.length || openingCheckout || quotePending;
 }
 
 function invalidateQuote() {
   quoteRevision++;
+  quotePending = false;
   if (review.open) review.close('edit');
   quote = null;
   selectedShipping = null;
@@ -116,19 +130,22 @@ function requestItems(cart) {
   return cart.map(({ productId, quantity, variationId }) => ({ productId, quantity, variationId }));
 }
 
-async function calculateQuote(preferredShippingId) {
-  if (openingCheckout) return;
-  invalidateQuote();
-  const revision = quoteRevision;
+async function calculateQuote(preferredShippingId = selectedShipping?.id, requestedCoupon = appliedCoupon) {
+  if (openingCheckout || !readCart().length) return;
+  const revision = ++quoteRevision;
+  quotePending = true;
+  updateTotals();
   showMessage('Calculando frete…');
   try {
     const result = await api('/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cep: cep.value, items: requestItems(readCart()) })
+      body: JSON.stringify({ cep: cep.value, items: requestItems(readCart()), coupon: requestedCoupon })
     });
     if (revision !== quoteRevision) return;
     quote = result;
+    appliedCoupon = result.couponCode || '';
+    couponInput.value = appliedCoupon;
     options.innerHTML = quote.options.map(option => `<label class="shipping-option">
       <input type="radio" name="shipping" value="${escapeHtml(option.id)}">
       <div><strong>${escapeHtml(option.label)} · ${BRL.format(option.price)}</strong>
@@ -142,11 +159,32 @@ async function calculateQuote(preferredShippingId) {
       input.closest('label').classList.add('active');
     }
     renderCart();
-    showMessage(result.notice || (result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.'), result.notice ? 'info' : 'success');
+    showMessage(result.notice || (appliedCoupon ? `Cupom ${appliedCoupon} aplicado.` : result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.'), result.notice ? 'info' : 'success');
   } catch (error) {
     if (revision === quoteRevision) showMessage(error.message, 'error');
+  } finally {
+    if (revision === quoteRevision) {
+      quotePending = false;
+      updateTotals();
+    }
   }
 }
+couponForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const code = couponInput.value.trim().toUpperCase();
+  if (!code) return showMessage('Informe o código do cupom.', 'error');
+  if (!readCart().length) return showMessage('Adicione produtos antes de aplicar um cupom.', 'error');
+  calculateQuote(selectedShipping?.id, code);
+});
+removeCoupon.addEventListener('click', () => {
+  if (!readCart().length) {
+    appliedCoupon = '';
+    couponInput.value = '';
+    invalidateQuote();
+    return;
+  }
+  calculateQuote(selectedShipping?.id, '');
+});
 quoteButton.addEventListener('click', () => calculateQuote());
 cep.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !quoteButton.disabled) calculateQuote();
@@ -160,7 +198,7 @@ options.addEventListener('change', event => {
 });
 
 checkout.addEventListener('click', () => {
-  if (openingCheckout) return;
+  if (openingCheckout || quotePending) return;
   const session = getSession();
   if (!session) {
     goToLogin();
@@ -188,8 +226,9 @@ checkout.addEventListener('click', () => {
       <div><dt>Produção</dt><dd>${quote.productionDays ? `Até ${businessDays(quote.productionDays)} após confirmação do pagamento` : 'Prazo a confirmar com a loja'}</dd></div>
       ${toDoor ? `<div><dt>Transporte</dt><dd>Até ${businessDays(selectedShipping.days)} após postagem</dd></div>` : ''}
       <div><dt>Subtotal</dt><dd>${BRL.format(quote.subtotal)}</dd></div>
+      ${quote.discount ? `<div><dt>Desconto</dt><dd>${escapeHtml(quote.couponCode)} · − ${BRL.format(quote.discount)}</dd></div>` : ''}
       <div><dt>Frete</dt><dd>${BRL.format(selectedShipping.price)}</dd></div>
-      <div><dt><strong>Total</strong></dt><dd><strong>${BRL.format(quote.subtotal + selectedShipping.price)}</strong></dd></div>
+      <div><dt><strong>Total</strong></dt><dd><strong>${BRL.format(quote.subtotal - quote.discount + selectedShipping.price)}</strong></dd></div>
     </dl>`;
   review.returnValue = 'edit';
   review.showModal();
@@ -206,7 +245,8 @@ review.addEventListener('close', async () => {
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
     address: address.hidden ? null : formAddress,
     quotedProductionDays: quote.productionDays,
-    quotedTotal: Math.round((quote.subtotal + selectedShipping.price) * 100)
+    coupon: appliedCoupon,
+    quotedTotal: Math.round((quote.subtotal - quote.discount + selectedShipping.price) * 100)
   });
   openingCheckout = true;
   updateTotals();
@@ -247,6 +287,6 @@ if (returnDraft && getSession()) {
   try {
     const saved = JSON.parse(returnDraft);
     cep.value = typeof saved?.cep === 'string' ? saved.cep : '';
-    if (readCart().length && (cep.value || saved?.shippingId)) calculateQuote(saved.shippingId);
+    if (readCart().length && (cep.value || saved?.shippingId || saved?.coupon)) calculateQuote(saved.shippingId, saved.coupon || '');
   } catch { /* A damaged draft doesn't prevent shopping. */ }
 }

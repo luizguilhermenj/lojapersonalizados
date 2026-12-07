@@ -1,3 +1,4 @@
+import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
 import { createOrderConfirmation } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
 import { publishedSqueezeArts } from './lib/squeeze-arts.js';
@@ -38,7 +39,8 @@ const FILES = {
   users: path.join(STORE_DIR, 'users.json'),
   orders: path.join(STORE_DIR, 'orders.json'),
   sessions: path.join(STORE_DIR, 'sessions.json'),
-  production: path.join(STORE_DIR, 'production-days.json')
+  production: path.join(STORE_DIR, 'production-days.json'),
+  commerce: path.join(STORE_DIR, 'commerce.json')
 };
 const ADMIN_ORDER_STATUSES = ['aguardando_pagamento', 'aguardando_processamento', 'em_producao', 'enviado', 'entregue', 'cancelado'];
 
@@ -89,10 +91,16 @@ function productionOverrides() {
   try { return readJson(FILES.production); }
   catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
 }
+function commerceSettings() {
+  try { return readJson(FILES.commerce); }
+  catch (error) { if (error.code === 'ENOENT') return { prices: {}, coupons: {} }; throw error; }
+}
 function products() {
   const overrides = productionOverrides();
+  const { prices } = commerceSettings();
   return readJson(FILES.products).map(product => ({
-    ...product, productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
+    ...product, price: Object.hasOwn(prices, product.id) ? prices[product.id] / 100 : product.price,
+    productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
   }));
 }
 function cartProductionDays(cart) {
@@ -267,11 +275,17 @@ async function shippingQuote(cep, items) {
     return { ...quote, notice: 'A consulta aos Correios está indisponível. Tente novamente ou selecione retirada na loja.' };
   }
 }
-function recalcOrder(order) {
-  const subtotal = order.items.reduce((sum, item) => sum + Math.round(item.unitPrice * 100) * item.quantity, 0);
-  order.subtotal = subtotal / 100;
-  order.total = (subtotal + Math.round((order.shipping?.price || 0) * 100)) / 100;
-  return order;
+function calculateDiscount(rawCode, cart, subtotal) {
+  if (rawCode == null || rawCode === '') return null;
+  const code = couponCode(rawCode);
+  const { coupons } = commerceSettings();
+  if (!validCouponCode(code) || !Object.hasOwn(coupons, code) || !coupons[code].active) {
+    throw new CheckoutError('Cupom inválido ou inativo.');
+  }
+  const units = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const discountCents = couponDiscount(coupons[code], subtotal, units);
+  if (discountCents == null) throw new CheckoutError('Este cupom não se aplica ao valor dos produtos do carrinho.');
+  return { code, discountCents };
 }
 
 function slugToThemeLabel(slug) {
@@ -646,13 +660,16 @@ app.post('/api/auth/logout', auth, (req, res) => {
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
 app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
   try {
-    const { cep, items } = req.body || {};
+    const { cep, items, coupon } = req.body || {};
     const cart = validateCart(items);
-    const subtotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0) / 100;
+    const subtotalCents = productSubtotal(cart);
+    const promotion = calculateDiscount(coupon, cart, subtotalCents);
+    const subtotal = subtotalCents / 100;
     const quote = await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
     const unitPrices = cart.map(({ product }) => product.price);
-    res.json({ ...quote, options, subtotal, productionDays: cartProductionDays(cart), unitPrices });
+    res.json({ ...quote, options, subtotal, productionDays: cartProductionDays(cart), unitPrices,
+      couponCode: promotion?.code ?? null, discount: (promotion?.discountCents ?? 0) / 100 });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
@@ -661,10 +678,7 @@ app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
 
 const activeCheckouts = new Map();
 function buildPreference(order) {
-  const items = order.items.map(item => ({
-    id: item.variationId || item.productId, title: item.name, quantity: item.quantity,
-    currency_id: 'BRL', unit_price: item.unitPrice
-  }));
+  const items = paymentItems(order.items, cents(order.discount ?? 0));
   if (order.shipping.price > 0) items.push({
     id: `shipping-${order.shipping.id}`, title: order.shipping.label, quantity: 1,
     currency_id: 'BRL', unit_price: order.shipping.price
@@ -734,7 +748,7 @@ async function resolveOrderItems(cart) {
 
 app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res) => {
   try {
-    const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal, quotedProductionDays } = req.body || {};
+    const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal, quotedProductionDays, coupon } = req.body || {};
     const key = req.get('Idempotency-Key');
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
     const cart = validateCart(items);
@@ -763,13 +777,22 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
       return res.status(503).json({ error: 'Pagamento indisponível no momento.' });
     }
 
-    const expectedTotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, Math.round(selected.price * 100));
+    const subtotal = productSubtotal(cart);
+    let promotion;
+    try {
+      promotion = calculateDiscount(coupon, cart, subtotal);
+    } catch (error) {
+      if (!(error instanceof CheckoutError)) throw error;
+      return res.status(409).json({ code: 'quote_changed', error: error.message });
+    }
+    const discount = promotion?.discountCents ?? 0;
+    const expectedTotal = subtotal - discount + cents(selected.price);
     if (quotedTotal !== expectedTotal) {
       return res.status(409).json({ code: 'quote_changed', error: 'O total mudou. Calcule o frete novamente antes de pagar.' });
     }
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
       cart.map(item => [item.product.id, item.quantity, item.variationId || null]),
-      shippingId, selected.id === 'pickup' ? null : quote.cep, delivery
+      shippingId, selected.id === 'pickup' ? null : quote.cep, delivery, ...(promotion ? [promotion.code] : [])
     ])).digest('hex');
     let order = orders().find(item => item.customer.id === req.user.id && item.checkoutKey === key);
     if (!order) {
@@ -778,13 +801,14 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
       order = all.find(item => item.customer.id === req.user.id && item.checkoutKey === key);
       if (!order) {
         const now = new Date().toISOString();
-        order = normalizeAdminOrder(recalcOrder({
+        order = normalizeAdminOrder({
           id: crypto.randomUUID(), checkoutKey: key, checkoutFingerprint: fingerprint, sandbox: MP_SANDBOX,
           customer: { id: req.user.id, name: req.user.name, email: req.user.email },
-          items: orderItems,
+          items: orderItems, subtotal: subtotal / 100, discount: discount / 100, total: expectedTotal / 100,
+          ...(promotion && { couponCode: promotion.code }),
           shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
           paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, productionDays, createdAt: now, updatedAt: now
-        }));
+        });
         all.unshift(order);
         saveOrders(all);
       }
@@ -793,7 +817,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
     if ((order.paymentId && !['rejected', 'cancelled'].includes(order.paymentStatus)) || order.orderStatus !== 'aguardando_pagamento') {
       return res.status(409).json({ error: 'Esta compra já está em acompanhamento na página de pedidos.' });
     }
-    if (Math.round(order.total * 100) !== expectedTotal || (quotedProductionDays !== undefined && (order.productionDays ?? null) !== productionDays)) {
+    if (cents(order.total) !== expectedTotal || cents(order.discount ?? 0) !== discount || (quotedProductionDays !== undefined && (order.productionDays ?? null) !== productionDays)) {
       return res.status(409).json({ code: 'attempt_changed', error: 'O valor ou o prazo desta tentativa mudou. Recalcule o frete para iniciar outra.' });
     }
     if (order.checkout) return res.json({
@@ -830,6 +854,39 @@ app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, async
   } catch {
     res.status(502).json({ error: 'A confirmação está temporariamente indisponível. Tente novamente em instantes.' });
   }
+});
+app.get('/api/admin/commerce', auth, adminOnly, (req, res) => {
+  const { coupons } = commerceSettings();
+  res.json({
+    products: products().map(({ id, name, price }) => ({ id, name, price })),
+    coupons: Object.values(coupons),
+    ephemeral: process.env.RENDER === 'true' && !process.env.STORE_DATA_DIR
+  });
+});
+app.patch('/api/admin/prices/:productId', auth, adminOnly, (req, res) => {
+  const { priceCents } = req.body || {};
+  if (!Number.isInteger(priceCents) || priceCents < 1 || priceCents > 10000000) {
+    return res.status(400).json({ error: 'Informe um preço entre R$ 0,01 e R$ 100.000,00.' });
+  }
+  const product = products().find(item => item.id === req.params.productId);
+  if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+  const settings = commerceSettings();
+  settings.prices[product.id] = priceCents;
+  writeJson(FILES.commerce, settings);
+  res.json({ price: priceCents / 100 });
+});
+app.put('/api/admin/coupons/:code', auth, adminOnly, (req, res) => {
+  const code = couponCode(req.params.code);
+  const { type, value, active } = req.body || {};
+  if (!validCouponCode(code) || !['percent', 'fixed'].includes(type) || !Number.isInteger(value)
+    || value < 1 || value > (type === 'percent' ? 99 : 10000000) || typeof active !== 'boolean') {
+    return res.status(400).json({ error: 'Informe um código de 3 a 32 caracteres e um desconto válido.' });
+  }
+  const settings = commerceSettings();
+  const coupon = { code, type, value, active };
+  settings.coupons[code] = coupon;
+  writeJson(FILES.commerce, settings);
+  res.json(coupon);
 });
 app.get('/api/admin/production-days', auth, adminOnly, (req, res) => {
   const overrides = productionOverrides();

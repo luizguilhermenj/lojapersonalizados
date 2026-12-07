@@ -45,7 +45,11 @@
         <label>Complemento<input class="field" name="complement" autocomplete="address-line2" maxlength="120"></label>
       </div>
     </fieldset>
-    <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">R$ 0,00</strong></div><div class="total-row"><span>Total</span><strong id="totalValue">R$ 0,00</strong></div></div>
+    <form id="couponForm" class="stack compact">
+      <label>Cupom de desconto<input id="couponInput" class="field" maxlength="32" autocapitalize="characters" autocomplete="off"></label>
+      <div class="toolbar"><button type="submit" class="ghost-btn">Aplicar cupom</button><button id="removeCoupon" type="button" class="ghost-btn" hidden>Remover cupom</button></div>
+    </form>
+    <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">R$ 0,00</strong></div><div id="discountRow" hidden><span id="discountLabel">Desconto</span><strong id="discountValue"></strong></div><div class="total-row"><span>Total</span><strong id="totalValue">R$ 0,00</strong></div></div>
     <button id="checkoutBtn" class="primary-btn" type="button">Revisar pedido</button>
     <p id="cartFeedback" class="feedback" role="status" aria-live="polite"></p>
   </aside>

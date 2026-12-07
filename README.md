@@ -143,3 +143,7 @@ proprietário; produção continua dependente dessas pendências.
 - A confirmação de pagamento por e-mail usa `RESEND_API_KEY` e `STORE_EMAIL_FROM` com remetente verificado. A fila fica no diretório persistente da loja e usa o ID do pedido para evitar reenvio durante tentativas de recuperação. Ela envia apenas para compras em produção com pagamento confirmado pelo Mercado Pago. Teste com as credenciais e o remetente da operação antes da abertura.
 
 As artes de relógios e squeezes usam o índice público incluído no deploy. Ao alterar as coleções no Cloudinary, atualize as URLs com `node --env-file=.env scripts/snapshot-product-arts.mjs` em um ambiente com acesso à API administrativa e publique o arquivo gerado.
+
+### Preços e cupons
+
+Em **Admin → Preços e cupons**, salve o preço de cada produto e crie ou edite cupons ativos. O cupom pode ser percentual (1 a 99%) ou um valor fixo em reais. Cada pedido aceita um cupom sobre os produtos. O frete continua com o valor cotado e o checkout exige um saldo positivo em cada unidade. Preços e cupons são salvos em `commerce.json` no diretório privado da loja. Inclua esse arquivo e `production-days.json` nos backups quando existirem. Alterações valem para novas compras. Os pedidos preservam o preço e o desconto confirmados.

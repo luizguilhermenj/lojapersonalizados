@@ -116,6 +116,28 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     items, shippingId: shipping.id, cep: '68000-000', quotedTotal: total,
     address: { street: 'Rua das Flores', number: '20', district: 'Centro', city: 'Santarém' }
   };
+  const commerce = '/api/admin/commerce';
+  const pricePath = '/api/admin/prices/squeeze-termico-bambu';
+  const couponPath = '/api/admin/coupons/ARTIZE10';
+  assert.equal((await request(commerce)).status, 401);
+  assert.equal((await request(commerce, { token })).status, 403);
+  assert.equal((await request(pricePath, { method: 'PATCH', body: { priceCents: 6000 }, token })).status, 403);
+  assert.equal((await request(pricePath, { method: 'PATCH', body: { priceCents: 6000 }, token: admin.token })).status, 200);
+  const bamboo = await request('/api/products').then(r => r.json()).then(products => products.find(product => product.id === 'squeeze-termico-bambu'));
+  assert.equal(bamboo.price, 60);
+  const setCoupon = (url, coupon, authToken = admin.token) => request(url, { method: 'PUT', body: coupon, token: authToken });
+  assert.equal((await setCoupon(couponPath, { active: true, value: 10, type: 'percent' }, token)).status, 403);
+  assert.equal((await setCoupon(couponPath, { active: true, value: 100, type: 'percent' })).status, 400);
+  assert.equal((await setCoupon(couponPath, { active: true, value: 10, type: 'percent' })).status, 200);
+  const discounted = await request('/api/shipping/quote', { body: { items, cep: body.cep, coupon: 'artize10' } }).then(r => r.json());
+  assert.equal(discounted.discount, 6.98);
+  assert.equal(discounted.options.find(option => option.id === 'pac').price, shipping.price);
+  const inactiveCoupon = '/api/admin/coupons/INATIVO';
+  await setCoupon(inactiveCoupon, { active: false, value: 175, type: 'fixed' });
+  assert.equal((await request('/api/shipping/quote', { body: { items, coupon: 'INATIVO' } })).status, 400);
+  const fixedCoupon = '/api/admin/coupons/TESTE';
+  await setCoupon(fixedCoupon, { active: true, value: 125, type: 'fixed' });
+
   const deadlines = '/api/admin/production-days';
   const ceramicDeadline = deadlines + '/caneca-ceramica';
   assert.equal((await request(deadlines)).status, 401);
@@ -255,7 +277,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         }
         await page.goto(base + '/pages/carrinho.html');
         const quantities = await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1')).map(item => item.quantity));
-        assert.deepEqual(quantities, Array(7).fill(3));
+        assert.deepEqual(quantities, Array(8).fill(3));
 
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(base + '/pages/camiseta.html?categoria=natal');
@@ -305,6 +327,9 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.locator('#cepInput').fill('');
         await page.locator('#quoteShippingBtn').click();
         await page.locator('input[value="pickup"]:checked').waitFor();
+        await page.getByLabel('Cupom de desconto').fill('teste');
+        await page.getByRole('button', { name: 'Aplicar cupom' }).click();
+        await page.locator('#discountLabel').getByText('Cupom TESTE').waitFor();
         const providerResponse = page.waitForResponse(url => url.url().endsWith(preference));
         await page.locator('#checkoutBtn').click();
         await page.locator('#orderReview').getByText('Retirada em Londrina/PR', { exact: false }).first().waitFor();
@@ -320,8 +345,14 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         const browserOrders = await request('/api/orders/my', { token: browserLogin.token }).then(r => r.json());
         const newOrder = browserOrders.find(order => order.orderStatus === 'aguardando_pagamento');
         assert.ok(newOrder);
+        assert.equal(newOrder.couponCode, 'TESTE');
+        assert.equal(newOrder.total, subtotal - 1.25);
+        const recorded = (await fs.readFile(requestsFile, 'utf8')).trim().split('\n').map(JSON.parse)
+          .find(entry => entry.body.external_reference === newOrder.id);
+        assert.equal(recorded.body.items.reduce((sum, row) => sum + Math.round(row.unit_price * 100) * row.quantity, 0),
+          Math.round(newOrder.total * 100));
         const returnUrl = base + '/pages/resultado.html?order_id=' + newOrder.id;
-        const newPayment = { ...payment, external_reference: newOrder.id, id: payment.id + 1, transaction_amount: subtotal };
+        const newPayment = { ...payment, external_reference: newOrder.id, id: payment.id + 1, transaction_amount: newOrder.total };
         await fs.writeFile(paymentFile, JSON.stringify({ ...newPayment, status: 'pending' }));
         await page.goto(returnUrl);
         await page.getByText('Aguardando pagamento', { exact: true }).waitFor();
@@ -342,6 +373,14 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.locator('#productionFeedback').getByText('prazo atualizado para 6 dias úteis', { exact: false }).waitFor();
         await page.reload();
         assert.equal(await form.getByLabel('Caneca de Cerâmica').inputValue(), '6');
+        const price = page.locator('#adminPrices form').filter({ hasText: 'Caneca de Cerâmica' });
+        await price.getByLabel('Caneca de Cerâmica (R$)').fill('39,95');
+        await price.getByRole('button', { name: 'Salvar preço' }).click();
+        await price.getByRole('status').getByText('39,95', { exact: false }).waitFor();
+        await page.getByRole('button', { name: 'Editar TESTE', exact: true }).click();
+        await page.getByLabel('Cupom ativo').uncheck();
+        await page.getByRole('button', { name: 'Salvar cupom', exact: true }).click();
+        await page.locator('#adminCoupons li').filter({ hasText: 'TESTE' }).getByText('Inativo', { exact: false }).waitFor();
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();
@@ -360,5 +399,8 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   assert.equal(persistedOrder.productionDays, 3);
   const storedDeadlines = await request(deadlines, { token: admin.token }).then(r => r.json());
   assert.equal(storedDeadlines.items.find(item => item.id === 'caneca-ceramica').productionDays, 9);
+  const storedCommerce = await request(commerce, { token: admin.token }).then(r => r.json());
+  assert.equal(storedCommerce.products.find(item => item.id === 'squeeze-termico-bambu').price, 60);
+  assert.equal(storedCommerce.coupons.find(item => item.code === 'ARTIZE10').active, true);
 
 });
