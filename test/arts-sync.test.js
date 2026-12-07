@@ -110,7 +110,7 @@ test('HTTP endpoint requires authentication and admin role; public API preserves
   await fs.copyFile(new URL('data/product-arts.json', root), path.join(dir, 'data', 'product-arts.json'));
   const fixtures = {
     users: [{ id: 'admin', role: 'admin', lastAdminSeenAt: null }, { id: 'buyer', role: 'customer' }],
-    sessions: [{ userId: 'admin', token: 'admin-test' }, { userId: 'buyer', token: 'buyer-test' }], orders: [], products: []
+    sessions: [{ userId: 'admin', token: 'admin-test', createdAt: new Date().toISOString() }, { userId: 'buyer', token: 'buyer-test', createdAt: new Date().toISOString() }], orders: [], products: []
   };
   for (const [name, data] of Object.entries(fixtures)) await fs.writeFile(path.join(dir, 'data', `${name}.json`), JSON.stringify(data));
   let source = await fs.readFile(new URL('server.js', root), 'utf8');

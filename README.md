@@ -3,7 +3,7 @@
 ## Rodar localmente
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 node server.js
 ```
@@ -12,10 +12,16 @@ node server.js
 
 Use uma conta de administrador configurada no ambiente. Credenciais devem permanecer no gerenciador de segredos, fora da documentação e do frontend.
 
-## Observações
-- O frete usa uma estimativa base saindo de Londrina/PR.
-- Para produção, revise preços, produtos, imagens e token do Mercado Pago.
-- O webhook do Mercado Pago já está preparado em `/api/payments/webhook`.
+## Checkout e pedidos
+
+- Para teste externo, configure um serviço de homologação separado, com credenciais de teste do Mercado Pago, `MP_SANDBOX=true` e `BASE_URL` apontando para o próprio serviço HTTPS. Use um comprador de teste do provedor.
+- Configure `MP_WEBHOOK_SECRET` no ambiente do servidor com a assinatura da aplicação do Mercado Pago e selecione eventos de pagamento para `/api/payments/webhook`. Confira uma compra de teste, o retorno e a chegada do webhook antes de habilitar cobranças reais.
+- Para uso comercial, configure `STORE_DATA_DIR` em um volume persistente e privado. Use um único processo gravador para os arquivos JSON. Faça backup e copie os arquivos existentes de usuários, pedidos e sessões para esse diretório antes de trocar a configuração. `DATABASE_URL` continua responsável pelo catálogo e pelos temas conforme sua configuração.
+- Para criar ou atualizar o administrador, configure `STORE_ADMIN_EMAIL` e `STORE_ADMIN_PASSWORD` com uma senha forte de pelo menos 12 caracteres. A antiga credencial padrão está desabilitada. Os arquivos com dados da loja ficam fora do Git.
+- O frete é estimado por região e peso a partir de Londrina/PR. Revise a tabela e a operação de despacho antes da abertura comercial. Confirme os estados de pagamentos legados no Mercado Pago antes de processar pedidos antigos.
+
+A suíte local usa `npm test`. Para incluir o fluxo no Chromium, execute `ARTIZE_BROWSER_TEST=true node --test test/checkout.test.js`. O cenário simula o Mercado Pago e não envia cobranças.
+
 ## Aparência e Temas
 
 O painel administrativo permite pré-visualizar, ativar e restaurar Artize Padrão, Natal, Páscoa e Dia das Mães manualmente. Natal e Páscoa incluem efeitos leves que respeitam movimento reduzido. A ativação no Render usa a conexão `DATABASE_URL` já existente; a prévia temporária do Color Studio não exige nova configuração. Arquivos locais continuam exclusivos de desenvolvimento. Consulte [configuração, persistência e testes](docs/gerenciador-temas.md).

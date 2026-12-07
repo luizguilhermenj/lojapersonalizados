@@ -273,7 +273,7 @@ function addSelectedArt() {
   if (!selectedArt || baseProduct?.price == null) return;
 
   const cartKey = `${baseProduct.id}::${selectedArt.id}`;
-  addToCart({
+  const added = addToCart({
     cartKey,
     productId: baseProduct.id,
     name: `${baseProduct.name} • ${artLabel(selectedArt)}`,
@@ -286,7 +286,7 @@ function addSelectedArt() {
   });
 
   if (customizerFeedback) {
-    customizerFeedback.className = 'feedback success';
+    customizerFeedback.className = added ? 'feedback success' : 'feedback error';
     customizerFeedback.textContent = `Perfeito! ${artLabel(selectedArt)} foi adicionada ao carrinho.`;
   }
 }

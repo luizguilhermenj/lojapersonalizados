@@ -1,4 +1,4 @@
-import { api, getSession } from '/js/app.js';
+import { api, getSession, escapeHtml, paymentLabel } from '/js/app.js';
 import { createModal } from '/js/modal.js';
 const adminOrders=document.getElementById('adminOrders');
 const adminSummary=document.getElementById('adminSummary');
@@ -10,13 +10,13 @@ const modalText=document.getElementById('newSaleText');
 const modalList=document.getElementById('newSaleList');
 const ackBtn=document.getElementById('ackNewSaleBtn');
 const notificationModal=createModal(modal,ackBtn);
-const statuses=['todos','aguardando_processamento','em_producao','enviado','entregue','cancelado'];
+const statuses=['todos','aguardando_pagamento','aguardando_processamento','em_producao','enviado','entregue','cancelado'];
 let currentFilter='todos';
 
 function formatBRL(v){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0)}
 function formatStatus(status){return String(status||'').replaceAll('_',' ')}
 function formatDate(date){return new Date(date).toLocaleString('pt-BR')}
-function pill(status){return `<span class="status-pill status-${status}">${formatStatus(status)}</span>`}
+function pill(status){return `<span class="status-pill status-${escapeHtml(status)}">${escapeHtml(formatStatus(status))}</span>`}
 
 function buildFilters(){
   statusFilters.innerHTML=statuses.map(status=>`<button type="button" class="chip ${status===currentFilter?'active':''}" aria-pressed="${status===currentFilter}" data-status="${status}">${status==='todos'?'Todos':formatStatus(status)}</button>`).join('');
@@ -28,7 +28,7 @@ async function checkNewSales(){
     const info=await api('/api/admin/notifications/new-sales');
     if(!info.hasNewSales) return;
     modalText.textContent=info.count===1?'Entrou 1 novo pedido desde a última vez que você visualizou o painel.':'Entraram '+info.count+' novos pedidos desde a última vez que você visualizou o painel.';
-    modalList.innerHTML=info.orders.map(order=>`<div class="modal-order"><strong>Pedido ${order.id.slice(0,8)}</strong><span>${order.customerName}</span><small>${formatBRL(order.total)} • ${formatDate(order.createdAt)}</small></div>`).join('');
+    modalList.innerHTML=info.orders.map(order=>`<div class="modal-order"><strong>Pedido ${escapeHtml(order.id.slice(0,8))}</strong><span>${escapeHtml(order.customerName)}</span><small>${formatBRL(order.total)} • ${formatDate(order.createdAt)}</small></div>`).join('');
     notificationModal.open();
   }catch(err){console.error(err)}
 }
@@ -46,7 +46,7 @@ async function render(){
     const query=currentFilter==='todos'?'':`?status=${encodeURIComponent(currentFilter)}`;
     const data=await api(`/api/admin/orders${query}`);
     const allData=currentFilter==='todos'?data.orders:(await api('/api/admin/orders')).orders;
-    const approvedOrders=allData.filter(o=>o.paymentStatus==='approved'||o.paymentStatus==='accredited'||o.orderStatus!=='aguardando_pagamento');
+    const approvedOrders=allData.filter(o=>o.paymentStatus==='approved'&&o.paymentVerified);
     adminSummary.innerHTML=`
       <div class="tile"><strong>${allData.length}</strong><span>Pedidos totais</span></div>
       <div class="tile"><strong>${approvedOrders.length}</strong><span>Vendas registradas</span></div>
@@ -58,8 +58,24 @@ async function render(){
       return;
     }
 
-    adminOrders.innerHTML=data.orders.map(order=>`<article class="order-card">      <header>        <div>          <strong>Pedido ${order.id.slice(0,8)}</strong>          <div class="feedback">${order.customer.name} • ${order.customer.email}</div>        </div>        <div class="order-pill-group">${pill(order.orderStatus)} ${pill(order.paymentStatus||'pending')}</div>      </header>      <div class="order-meta">        <div><strong>Total</strong><div>${formatBRL(order.total)}</div></div>        <div><strong>Itens</strong><div>${order.items.map(item=>`${item.quantity}x ${item.name}`).join(', ')}</div></div>        <div><strong>Entrega</strong><div>${order.shipping?.label||'-'}</div></div>        <div><strong>Criado em</strong><div>${formatDate(order.createdAt)}</div></div>        <div><strong>Última atualização</strong><div>${formatDate(order.updatedAt||order.createdAt)}</div></div>      </div>      <div class="admin-order-actions">        <select class="admin-select" aria-label="Status do pedido ${order.id.slice(0,8)}" data-id="${order.id}">${statuses.filter(s=>s!=='todos').map(s=>`<option value="${s}" ${order.orderStatus===s?'selected':''}>${formatStatus(s)}</option>`).join('')}</select>        <button class="primary-btn save-status" data-id="${order.id}">Salvar status</button>        ${order.whatsappUrl?`<a class="ghost-btn" href="${order.whatsappUrl}" target="_blank" rel="noopener">Notificar vendedor ativo</a>`:''}      </div>    </article>`).join('');
+    adminOrders.innerHTML=data.orders.map(order=>`<article class="order-card">      <header>        <div>          <strong>Pedido ${escapeHtml(order.id.slice(0,8))}</strong>          <div class="feedback">${escapeHtml(order.customer.name)} • ${escapeHtml(order.customer.email)}</div>        </div>        <div class="order-pill-group">${pill(order.orderStatus)} ${escapeHtml(order.paymentStatus === 'approved' && !order.paymentVerified ? 'Confirmação do pagamento pendente' : paymentLabel(order.paymentStatus))}</div>      </header>      <div class="order-meta">        <div><strong>Total</strong><div>${formatBRL(order.total)}</div></div>        <div><strong>Itens</strong><div>${escapeHtml(order.items.map(item=>`${item.quantity}x ${item.name}`).join(', '))}</div></div>        <div><strong>Entrega</strong><div>${escapeHtml(order.shipping?.label || '—')}</div></div>        ${order.shipping?.address ? `<div><strong>Endereço</strong><div>${escapeHtml([order.shipping.address.street, order.shipping.address.number, order.shipping.address.district, order.shipping.address.city, order.shipping.address.state, order.shipping.cep, order.shipping.address.complement].filter(Boolean).join(', '))}</div></div>` : ''}<div><strong>Criado em</strong><div>${formatDate(order.createdAt)}</div></div>        <div><strong>Última atualização</strong><div>${formatDate(order.updatedAt||order.createdAt)}</div></div>      </div>      <div class="admin-order-actions">        <select class="admin-select" aria-label="Status do pedido ${escapeHtml(order.id.slice(0,8))}" data-id="${escapeHtml(order.id)}">${statuses.filter(s=>s!=='todos').map(s=>`<option value="${s}" ${order.orderStatus===s?'selected':''}>${formatStatus(s)}</option>`).join('')}</select>        <button class="primary-btn save-status" data-id="${escapeHtml(order.id)}">Salvar status</button>        <button class="ghost-btn sync-payment" type="button" data-id="${escapeHtml(order.id)}">Atualizar pagamento</button>        ${order.whatsappUrl?`<a class="ghost-btn" href="${escapeHtml(order.whatsappUrl)}" target="_blank" rel="noopener">Notificar vendedor ativo</a>`:''}      </div>    </article>`).join('');
 
+    adminOrders.querySelectorAll('.sync-payment').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const order = await api(`/api/admin/orders/${encodeURIComponent(button.dataset.id)}/sync-payment`, { method: 'POST' });
+          await render();
+          feedback.className = 'feedback success';
+          feedback.textContent = order.paymentVerified ? paymentLabel(order.paymentStatus) : 'Pagamento ainda não confirmado.';
+        } catch (error) {
+          feedback.className = 'feedback error';
+          feedback.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+    });
     adminOrders.querySelectorAll('.save-status').forEach(btn=>btn.onclick=async()=>{
       const id=btn.dataset.id;
       const select=adminOrders.querySelector(`select[data-id="${id}"]`);

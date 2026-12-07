@@ -1,0 +1,227 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import fs from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createServer } from 'node:net';
+
+test('checkout reconcilia frete, preferência e pagamento sem contato externo', async t => {
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'artize-payment-'));
+  let child;
+  t.after(async () => {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const ended = once(child, 'exit');
+      child.kill();
+      await ended;
+    }
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+
+  const port = await new Promise((resolve, reject) => {
+    const socket = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
+      const { port } = socket.address();
+      socket.close(error => error ? reject(error) : resolve(port));
+    });
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const mock = path.join(directory, 'provider.mjs');
+  const paymentFile = path.join(directory, 'payment.json');
+  const requestsFile = path.join(directory, 'preferences.jsonl');
+  await fs.writeFile(mock, `
+    import fs from 'node:fs';
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(input);
+      if (url.hostname !== 'api.mercadopago.com') throw new Error('External calls disabled');
+      if (url.pathname === '/checkout/preferences') {
+        const body = JSON.parse(options.body);
+        fs.appendFileSync(${JSON.stringify(requestsFile)}, JSON.stringify({ body, key: options.headers['X-Idempotency-Key'] }) + '\\n');
+        return Response.json({ collector_id: 998877, sandbox_init_point: 'https://sandbox.mercadopago.com.br/checkout/v1/redirect' });
+      }
+      const payment = JSON.parse(fs.readFileSync(${JSON.stringify(paymentFile)}, 'utf8'));
+      return Response.json(url.pathname.endsWith('/search') ? { results: [payment] } : payment);
+    };`);
+  const secret = 'sandbox-fixture-secret';
+  child = spawn(process.execPath, ['--import', mock, 'server.js'], {
+    env: {
+      ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: '',
+      STORE_DATA_DIR: path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
+      STORE_ADMIN_PASSWORD: 'fixture-admin-password', MP_ACCESS_TOKEN: 'provider-fixture',
+      MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret
+    }, stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log = '';
+  child.stderr.on('data', chunk => { log += chunk; });
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await fetch(base + '/api/health').then(r => r.ok).catch(() => false)) break;
+    if (child.exitCode !== null || attempt === 99) assert.fail(log || 'Servidor indisponível');
+    await new Promise(resolve => setTimeout(resolve, 30));
+  }
+
+  function request(url, { body, token, headers = {}, method = body === undefined ? 'GET' : 'POST' } = {}) {
+    return fetch(base + url, {
+      method,
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...headers
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) })
+    });
+  }
+  async function register(email) {
+    const res = await request('/api/auth/register', { body: { name: email.split('@')[0], email, password: 'fixture-password' } });
+    assert.equal(res.status, 201);
+    return (await res.json()).token;
+  }
+  const token = await register('buyer@example.test');
+  const another = await register('other@example.test');
+  const admin = await request('/api/auth/login', { body: { email: 'admin@example.test', password: 'fixture-admin-password' } }).then(r => r.json());
+  const [art] = await request('/api/caneca-ceramica-arts').then(r => r.json());
+  const items = [{ productId: 'caneca-ceramica', variationId: art.id, quantity: 2 }];
+  const { subtotal, options, state } = await request('/api/shipping/quote', { body: { items, cep: '68000-000' } }).then(r => r.json());
+  const shipping = options.find(option => option.id === 'pac');
+  assert.equal(state, 'PA');
+  const total = Math.round((subtotal + shipping.price) * 100);
+  const body = {
+    items, shippingId: shipping.id, cep: '68000-000', quotedTotal: total,
+    address: { street: 'Rua das Flores', number: '20', district: 'Centro', city: 'Santarém' }
+  };
+  const preference = '/api/checkout/create-preference';
+  const headers = { 'Idempotency-Key': randomUUID() };
+  assert.equal((await request(preference, { body, headers })).status, 401);
+  assert.equal((await request(preference, { body: { ...body, address: {} }, token, headers })).status, 400);
+  assert.equal((await request(preference, { body: { ...body, quotedTotal: total - 1 }, token, headers })).status, 409);
+
+  const first = await Promise.all([request(preference, { body, token, headers }), request(preference, { body, token, headers })]);
+  assert.deepEqual(first.map(r => r.status), [200, 200]);
+  const [checkout, duplicate] = await Promise.all(first.map(r => r.json()));
+  assert.equal(checkout.orderId, duplicate.orderId);
+  const providerRequests = (await fs.readFile(requestsFile, 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.equal(providerRequests.length, 1);
+  assert.equal(providerRequests[0].key, checkout.orderId);
+  assert.equal(providerRequests[0].body.items[0].id, art.id);
+  assert.equal(providerRequests[0].body.items[1].unit_price, shipping.price);
+
+  const orderUrl = `/api/orders/${checkout.orderId}`;
+  assert.equal((await request(orderUrl)).status, 401);
+  assert.equal((await request(orderUrl, { token: another })).status, 404);
+  const mine = await request('/api/orders/my', { token }).then(r => r.json());
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].shipping.address.city, 'Santarém');
+  assert.equal(mine[0].orderStatus, 'aguardando_pagamento');
+  assert.equal(mine[0].checkoutUrl, checkout.checkoutUrl);
+  assert.equal(mine[0].checkoutKey, undefined);
+  assert.equal((await request(`/api/admin/orders/${checkout.orderId}/status`, {
+    method: 'PATCH', body: { orderStatus: 'em_producao' }, token: admin.token
+  })).status, 409);
+  const notifications = () => request('/api/admin/notifications/new-sales', { token: admin.token }).then(r => r.json());
+  assert.equal((await notifications()).count, 0);
+
+  const payment = {
+    id: 1234567, external_reference: checkout.orderId, currency_id: 'BRL', status: 'approved',
+    live_mode: false, collector_id: 998877, date_last_updated: '2026-01-01T10:00:00Z', transaction_amount: total / 100
+  };
+  await fs.writeFile(paymentFile, JSON.stringify({ ...payment, transaction_amount: total / 100 + 1 }));
+  const sync = () => request(`${orderUrl}/sync-payment`, { body: { paymentId: String(payment.id) }, token }).then(r => r.json());
+  assert.equal((await sync()).order.paymentStatus, 'pending');
+
+  await fs.writeFile(paymentFile, JSON.stringify({ ...payment, collector_id: 112233 }));
+  const adminSync = await request(`/api/admin/orders/${checkout.orderId}/sync-payment`, {
+    method: 'POST', token: admin.token
+  });
+  assert.equal(adminSync.status, 200);
+  assert.equal((await adminSync.json()).paymentVerified, false);
+
+  const ts = String(Date.now());
+  const requestId = randomUUID();
+  const v1 = createHmac('sha256', secret).update(`id:${payment.id};request-id:${requestId};ts:${ts};`).digest('hex');
+  const notification = `/api/payments/webhook?data.id=${payment.id}`;
+  await fs.writeFile(paymentFile, JSON.stringify(payment));
+  assert.equal((await request(notification, { body: { type: 'payment' } })).status, 401);
+  const sendWebhook = () => request(notification, {
+    body: { type: 'payment' }, headers: { 'x-request-id': requestId, 'x-signature': `ts=${ts},v1=${v1}` }
+  });
+  assert.equal((await sendWebhook()).status, 200);
+  assert.equal((await sendWebhook()).status, 200);
+  const approved = await request(orderUrl, { token }).then(r => r.json());
+  assert.equal(approved.paymentStatus, 'approved');
+  assert.equal(approved.orderStatus, 'aguardando_processamento');
+  assert.equal(approved.checkoutUrl, undefined);
+  assert.equal((await notifications()).count, 1);
+  assert.equal((await request(`/api/admin/orders/${checkout.orderId}/status`, {
+    method: 'PATCH', body: { orderStatus: 'em_producao' }, token: admin.token
+  })).status, 200);
+
+  await fs.writeFile(paymentFile, JSON.stringify({ ...payment, status: 'pending', date_last_updated: '2026-01-01T09:00:00Z' }));
+  assert.equal((await sync()).order.paymentStatus, 'approved');
+  assert.equal((await request('/api/auth/logout', { method: 'POST', token })).status, 204);
+  assert.equal((await request(orderUrl, { token })).status, 401);
+  if (process.env.ARTIZE_BROWSER_TEST === 'true') {
+    await t.test('Chrome móvel: arte, frete, login, pagamento e retorno', async () => {
+      const { chromium } = await import('playwright');
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox']
+      });
+      try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route(url => url.hostname === 'sandbox.mercadopago.com.br',
+          route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Checkout de teste</h1>' }));
+        await page.goto(base + '/pages/carrinho.html');
+        await page.evaluate(async selectedArt => {
+          const { addToCart } = await import('/js/app.js');
+          addToCart({
+            productId: 'caneca-ceramica', cartKey: 'ceramica-teste', variationId: selectedArt.id,
+            name: 'Caneca de Cerâmica', variation: selectedArt.name, image: selectedArt.image, price: 34.9
+          });
+        }, art);
+        await page.reload();
+        await page.locator('#checkoutBtn').click();
+        await page.waitForURL('**/pages/login.html?next=*');
+        await page.locator('#login-email').fill('buyer@example.test');
+        await page.locator('#login-password').fill('fixture-password');
+        await page.locator('#loginForm button').click();
+        await page.waitForURL('**/pages/carrinho.html');
+        await page.locator('#cepInput').fill('68000-000');
+        await page.locator('#quoteShippingBtn').click();
+        await page.locator('input[value="pac"]').check();
+        assert.equal(await page.locator('#deliveryAddress').isVisible(), true);
+        await page.locator('.increase').click();
+        assert.equal(await page.locator('.shipping-option').count(), 0);
+        assert.equal(await page.locator('#deliveryAddress').isVisible(), false);
+        await page.locator('#cepInput').fill('');
+        await page.locator('#quoteShippingBtn').click();
+        await page.locator('input[value="pickup"]:checked').waitFor();
+        const providerResponse = page.waitForResponse(url => url.url().endsWith(preference));
+        await page.locator('#checkoutBtn').click();
+        const response = await providerResponse;
+        assert.equal(response.status(), 200);
+        await page.waitForURL('https://sandbox.mercadopago.com.br/**');
+        const browserLogin = await request('/api/auth/login', {
+          body: { email: 'buyer@example.test', password: 'fixture-password' }
+        }).then(r => r.json());
+        const browserOrders = await request('/api/orders/my', { token: browserLogin.token }).then(r => r.json());
+        const newOrder = browserOrders.find(order => order.orderStatus === 'aguardando_pagamento');
+        assert.ok(newOrder);
+        const returnUrl = base + '/pages/resultado.html?order_id=' + newOrder.id;
+        const newPayment = { ...payment, external_reference: newOrder.id, id: payment.id + 1, transaction_amount: subtotal };
+        await fs.writeFile(paymentFile, JSON.stringify({ ...newPayment, status: 'pending' }));
+        await page.goto(returnUrl);
+        await page.getByText('Aguardando pagamento', { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity), 2);
+        await fs.writeFile(paymentFile, JSON.stringify({ ...newPayment, date_last_updated: '2026-01-01T11:00:00Z' }));
+        await page.getByRole('button', { name: 'Atualizar pagamento' }).click();
+        await page.getByText('Pagamento aprovado', { exact: true }).waitFor();
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))), []);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+
+});

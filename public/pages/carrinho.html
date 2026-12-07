@@ -34,7 +34,17 @@
   <section class="card"><div class="section-head"><h1>Seu carrinho</h1><p>Revise seus presentes, escolha a entrega e continue para o pagamento.</p></div><div id="cartItems" class="stack"></div></section>
   <aside class="card summary-panel">
     <h2>Resumo</h2>
-    <div class="stack compact"><label>CEP de destino<input id="cepInput" class="field" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000"></label><button id="quoteShippingBtn" class="ghost-btn" type="button">Calcular frete</button><div id="shippingOptions" class="stack compact"></div></div>
+    <div class="stack compact"><label>CEP de destino<input id="cepInput" inputmode="numeric" autocomplete="postal-code" maxlength="9" class="field" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000"></label><button id="quoteShippingBtn" class="ghost-btn" type="button">Calcular frete</button><div id="shippingOptions" class="stack compact"></div></div>
+    <fieldset id="deliveryAddress" hidden>
+      <legend>Endereço de entrega</legend>
+      <div class="stack compact">
+        <label>Rua<input class="field" name="street" autocomplete="address-line1" maxlength="120" required></label>
+        <label>Número<input class="field" name="number" maxlength="120" required></label>
+        <label>Bairro<input class="field" name="district" autocomplete="address-level3" maxlength="120" required></label>
+        <label>Cidade<input class="field" name="city" autocomplete="address-level2" maxlength="120" required></label>
+        <label>Complemento<input class="field" name="complement" autocomplete="address-line2" maxlength="120"></label>
+      </div>
+    </fieldset>
     <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">R$ 0,00</strong></div><div class="total-row"><span>Total</span><strong id="totalValue">R$ 0,00</strong></div></div>
     <button id="checkoutBtn" class="primary-btn" type="button">Ir para pagamento</button>
     <p id="cartFeedback" class="feedback" role="status" aria-live="polite"></p>

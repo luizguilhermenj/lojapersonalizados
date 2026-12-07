@@ -12,8 +12,8 @@ const root = process.cwd();
 const runtime = path.join(root, 'work/runtime');
 fs.mkdirSync(runtime + '/data', { recursive: true });
 for (const file of ['server.js', 'package.json']) fs.copyFileSync(file, path.join(runtime, file));
-for (const dir of ['public','node_modules','themes','routes']) { const target = path.join(runtime, dir); if (!fs.existsSync(target)) fs.symlinkSync(path.join(root, dir), target); }
-fs.copyFileSync('data/products.json', runtime + '/data/products.json');
+for (const dir of ['public','node_modules','themes','routes','lib']) { const target = path.join(runtime, dir); if (!fs.existsSync(target)) fs.symlinkSync(path.join(root, dir), target); }
+for (const file of ['products.json', 'product-arts.json']) fs.copyFileSync(`data/${file}`, `${runtime}/data/${file}`);
 const password = 'ThemeTestOnly!234';
 const salt = 'local-test-fixture';
 const passwordHash = `scrypt$${salt}$${crypto.scryptSync(password,salt,64).toString('base64')}`;

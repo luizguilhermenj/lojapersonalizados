@@ -1,14 +1,196 @@
-import { api, readCart, writeCart, getSession, removeFromCart } from '/js/app.js';
-const cartItemsEl=document.getElementById('cartItems'); const subtotalValue=document.getElementById('subtotalValue'); const shippingValue=document.getElementById('shippingValue'); const totalValue=document.getElementById('totalValue'); const cepInput=document.getElementById('cepInput'); const quoteBtn=document.getElementById('quoteShippingBtn'); const optionsEl=document.getElementById('shippingOptions'); const checkoutBtn=document.getElementById('checkoutBtn'); const feedback=document.getElementById('cartFeedback');
-let quote=null; let selectedShipping=null;
-function formatBRL(value){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)}
-function subtotal(){return readCart().reduce((sum,item)=>sum+(item.price*item.quantity),0)}
-function renderCart(){const cart=readCart(); if(!cart.length){cartItemsEl.innerHTML='<p class="feedback">Seu carrinho está vazio.</p>';} else {cartItemsEl.innerHTML=cart.map(item=>`<article class="cart-item"><img src="${item.image}" alt="${item.name}" width="96" height="96" loading="lazy" decoding="async"><div><h3>${item.baseName||item.name}</h3><p>${item.variation?`Arte escolhida: ${item.variation}<br>`:''}${formatBRL(item.price)} por unidade</p><div class="qty-row"><button class="decrease" aria-label="Diminuir quantidade" type="button" data-id="${item.cartKey||item.productId}">-</button><span>${item.quantity}</span><button class="increase" aria-label="Aumentar quantidade" type="button" data-id="${item.cartKey||item.productId}">+</button><button class="ghost-btn remove" data-id="${item.cartKey||item.productId}" type="button">Remover</button></div></div><strong>${formatBRL(item.price*item.quantity)}</strong></article>`).join(''); cartItemsEl.querySelectorAll('.increase').forEach(btn=>btn.onclick=()=>changeQty(btn.dataset.id,1)); cartItemsEl.querySelectorAll('.decrease').forEach(btn=>btn.onclick=()=>changeQty(btn.dataset.id,-1)); cartItemsEl.querySelectorAll('.remove').forEach(btn=>btn.onclick=()=>{removeFromCart(btn.dataset.id); renderCart();}); } updateTotals(); }
-function changeQty(id,delta){const cart=readCart(); const item=cart.find(p=>(p.cartKey||p.productId)===id); if(!item) return; item.quantity=Math.max(1,item.quantity+delta); writeCart(cart); renderCart();const action=delta>0?'.increase':'.decrease';[...cartItemsEl.querySelectorAll(action)].find(button=>button.dataset.id===id)?.focus({preventScroll:true});}
-function updateTotals(){const sub=subtotal(); const ship=selectedShipping?.price||0; subtotalValue.textContent=formatBRL(sub); shippingValue.textContent=formatBRL(ship); totalValue.textContent=formatBRL(sub+ship);} 
-quoteBtn?.addEventListener('click', async ()=>{feedback.textContent='Calculando frete...'; try{quote=await api('/api/shipping/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cep:cepInput.value,items:readCart()})}); optionsEl.innerHTML=quote.options.map((opt,index)=>`<label class="shipping-option ${index===0?'active':''}"><input type="radio" name="shipping" value="${opt.id}" ${index===0?'checked':''}><div><strong>${opt.label} - ${formatBRL(opt.price)}</strong><small>${opt.regionLabel} • até ${opt.days} dias úteis</small></div></label>`).join(''); selectedShipping=quote.options[0]; updateTotals(); optionsEl.querySelectorAll('input[name="shipping"]').forEach(input=>input.onchange=()=>{selectedShipping=quote.options.find(opt=>opt.id===input.value); optionsEl.querySelectorAll('.shipping-option').forEach(el=>el.classList.toggle('active',el.querySelector('input').checked)); updateTotals();}); feedback.className='feedback success'; feedback.textContent='Frete calculado.';}catch(err){feedback.className='feedback error'; feedback.textContent=err.message;}});
-checkoutBtn?.addEventListener('click', async ()=>{const session=getSession(); if(!session){location.href='/pages/login.html'; return;} const cart=readCart(); if(!cart.length){feedback.className='feedback error'; feedback.textContent='Seu carrinho está vazio.'; return;} if(!selectedShipping){feedback.className='feedback error'; feedback.textContent='Calcule e selecione um frete.'; return;} feedback.className='feedback'; feedback.textContent='Gerando checkout...'; try{const data=await api('/api/checkout/create-preference',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:cart,shipping:selectedShipping,cep:cepInput.value})}); const checkoutUrl=data.initPoint||data.sandboxInitPoint;
-      const popup=window.open(checkoutUrl,'_blank','noopener,noreferrer');
-      feedback.className='feedback success';
-      feedback.textContent = popup ? 'Checkout aberto em uma nova aba. Após pagar, volte para a loja.' : 'Seu navegador bloqueou a nova aba. Clique novamente ou libere pop-ups.';}catch(err){feedback.className='feedback error'; feedback.textContent=err.message;}});
+import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl } from '/js/app.js';
+
+const cartItems = document.getElementById('cartItems');
+const subtotalValue = document.getElementById('subtotalValue');
+const shippingValue = document.getElementById('shippingValue');
+const totalValue = document.getElementById('totalValue');
+const cep = document.getElementById('cepInput');
+const quoteButton = document.getElementById('quoteShippingBtn');
+const options = document.getElementById('shippingOptions');
+const address = document.getElementById('deliveryAddress');
+const checkout = document.getElementById('checkoutBtn');
+const feedback = document.getElementById('cartFeedback');
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+let quote;
+let selectedShipping;
+let quoteRevision = 0;
+let openingCheckout = false;
+
+function showMessage(message, style = '') {
+  feedback.className = `feedback ${style}`;
+  feedback.textContent = message;
+}
+
+function updateTotals() {
+  const cart = readCart();
+  const subtotal = quote?.subtotal ?? cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
+  subtotalValue.textContent = BRL.format(subtotal);
+  shippingValue.textContent = selectedShipping ? BRL.format(selectedShipping.price) : '—';
+  totalValue.textContent = BRL.format(subtotal + (selectedShipping?.price ?? 0));
+  address.hidden = !selectedShipping || selectedShipping.id === 'pickup';
+  checkout.disabled = !cart.length || openingCheckout;
+}
+
+function invalidateQuote() {
+  quoteRevision++;
+  quote = null;
+  selectedShipping = null;
+  options.replaceChildren();
+  updateTotals();
+}
+
+function changeQuantity(key, delta) {
+  const cart = readCart();
+  const item = cart.find(row => (row.cartKey || row.productId) === key);
+  if (!item) return;
+  if (delta > 0 && cart.reduce((sum, row) => sum + row.quantity, 0) >= 100) {
+    showMessage('Limite de 100 unidades por carrinho.', 'error');
+    return;
+  }
+  item.quantity = Math.max(1, item.quantity + delta);
+  writeCart(cart);
+  invalidateQuote();
+  renderCart();
+  const action = delta > 0 ? '.increase' : '.decrease';
+  [...cartItems.querySelectorAll(action)].find(button => button.dataset.key === key)?.focus({ preventScroll: true });
+}
+
+function renderCart() {
+  const cart = readCart();
+  cartItems.innerHTML = cart.length ? cart.map(item => {
+    const key = escapeHtml(item.cartKey || item.productId);
+    return `<article class="cart-item">
+      <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="96" height="96" loading="lazy" decoding="async">
+      <div><h3>${escapeHtml(item.baseName || item.name)}</h3>
+        <p>${item.variation ? `Arte escolhida: ${escapeHtml(item.variation)}<br>` : ''}${BRL.format(item.price)} por unidade</p>
+        <div class="qty-row">
+          <button class="decrease" data-action="decrease" aria-label="Diminuir quantidade" type="button" data-key="${key}">−</button>
+          <span>${item.quantity}</span>
+          <button class="increase" data-action="increase" aria-label="Aumentar quantidade" type="button" data-key="${key}">+</button>
+          <button class="ghost-btn" data-action="remove" type="button" data-key="${key}">Remover</button>
+        </div>
+      </div><strong>${BRL.format(item.price * item.quantity)}</strong>
+    </article>`;
+  }).join('') : '<p class="feedback">Seu carrinho está vazio.</p>';
+  quoteButton.disabled = !cart.length;
+  updateTotals();
+}
+
+cartItems.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button || openingCheckout) return;
+  const { action, key } = button.dataset;
+  showMessage('');
+  if (action === 'remove') {
+    removeFromCart(key);
+    invalidateQuote();
+    renderCart();
+  } else {
+    changeQuantity(key, action === 'increase' ? 1 : -1);
+  }
+});
+cep.addEventListener('input', () => {
+  invalidateQuote();
+  showMessage('');
+});
+window.addEventListener('storage', event => {
+  if (event.key !== 'artize_cart_v1') return;
+  invalidateQuote();
+  renderCart();
+});
+
+function requestItems(cart) {
+  return cart.map(({ productId, quantity, variationId }) => ({ productId, quantity, variationId }));
+}
+
+quoteButton.addEventListener('click', async () => {
+  if (openingCheckout) return;
+  invalidateQuote();
+  const revision = quoteRevision;
+  showMessage('Calculando frete…');
+  try {
+    const result = await api('/api/shipping/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cep: cep.value, items: requestItems(readCart()) })
+    });
+    if (revision !== quoteRevision) return;
+    quote = result;
+    options.innerHTML = quote.options.map(option => `<label class="shipping-option">
+      <input type="radio" name="shipping" value="${escapeHtml(option.id)}">
+      <div><strong>${escapeHtml(option.label)} · ${BRL.format(option.price)}</strong>
+      <small>${escapeHtml(option.regionLabel)} • até ${option.days} dias úteis</small></div>
+    </label>`).join('');
+    if (result.options.length === 1) {
+      selectedShipping = result.options[0];
+      options.querySelector('input').checked = true;
+      options.querySelector('label').classList.add('active');
+    }
+    updateTotals();
+    showMessage(result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.', 'success');
+  } catch (error) {
+    if (revision === quoteRevision) showMessage(error.message, 'error');
+  }
+});
+
+options.addEventListener('change', event => {
+  if (!quote || openingCheckout) return;
+  selectedShipping = quote.options.find(option => option.id === event.target.value);
+  options.querySelectorAll('label').forEach(label => label.classList.toggle('active', label.querySelector('input').checked));
+  updateTotals();
+});
+
+checkout.addEventListener('click', async () => {
+  if (openingCheckout) return;
+  const session = getSession();
+  if (!session) {
+    location.assign(loginPath('/pages/carrinho.html'));
+    return;
+  }
+  const cart = readCart();
+  if (!cart.length || !selectedShipping) {
+    showMessage('Calcule o frete e selecione uma opção.', 'error');
+    return;
+  }
+  if (!address.hidden && ![...address.querySelectorAll('input')].every(input => input.reportValidity())) return;
+  const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
+  const payload = JSON.stringify({
+    items: requestItems(cart), shippingId: selectedShipping.id,
+    cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
+    address: address.hidden ? null : formAddress,
+    quotedTotal: Math.round((quote.subtotal + selectedShipping.price) * 100)
+  });
+  openingCheckout = true;
+  updateTotals();
+  showMessage('Preparando pagamento…');
+  try {
+    const storageKey = `artize_checkout_attempt:${session.user.id}`;
+    const previous = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    // Keep a digest rather than delivery details in browser storage.
+    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload)))].join(',');
+    const key = previous?.digest === digest ? previous.key : crypto.randomUUID();
+    sessionStorage.setItem(storageKey, JSON.stringify({ digest, key }));
+    const data = await api('/api/checkout/create-preference', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: payload
+    });
+    sessionStorage.setItem(`artize_checkout_cart:${data.orderId}`, JSON.stringify({ userId: session.user.id, items: requestItems(cart) }));
+    const url = safeCheckoutUrl(data.checkoutUrl);
+    if (!url) throw new Error('O endereço do Mercado Pago está indisponível.');
+    location.assign(url);
+  } catch (error) {
+    if (error.status === 401) location.assign(loginPath('/pages/carrinho.html'));
+    else {
+      if (error.status === 409 && ['quote_changed', 'attempt_changed'].includes(error.code)) {
+        if (error.code === 'attempt_changed') sessionStorage.removeItem(`artize_checkout_attempt:${session.user.id}`);
+        invalidateQuote();
+      }
+      showMessage(error.message, 'error');
+    }
+  } finally {
+    openingCheckout = false;
+    updateTotals();
+  }
+});
+
 renderCart();

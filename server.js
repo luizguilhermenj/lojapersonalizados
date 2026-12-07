@@ -11,8 +11,6 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { v4 as uuidv4 } from 'uuid';
-import { MercadoPagoConfig, Preference } from 'mercadopago';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,17 +18,27 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const WHATSAPP_STORE_NUMBER = process.env.WHATSAPP_STORE_NUMBER || '5543984244532';
-const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN || '';
+const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN?.trim().replace(/^APP_USR_SEU_TOKEN$/, '') || '';
 const DATA_DIR = path.join(__dirname, 'data');
+const STORE_DIR = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : DATA_DIR;
+const MP_WEBHOOK_SECRET = process.env.MP_WEBHOOK_SECRET || '';
+const MP_SANDBOX = process.env.MP_SANDBOX === 'true';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FILES = {
   products: path.join(DATA_DIR, 'products.json'),
-  users: path.join(DATA_DIR, 'users.json'),
-  orders: path.join(DATA_DIR, 'orders.json'),
-  sessions: path.join(DATA_DIR, 'sessions.json')
+  users: path.join(STORE_DIR, 'users.json'),
+  orders: path.join(STORE_DIR, 'orders.json'),
+  sessions: path.join(STORE_DIR, 'sessions.json')
 };
-const ADMIN_ORDER_STATUSES = ['aguardando_processamento', 'em_producao', 'enviado', 'entregue', 'cancelado'];
+const ADMIN_ORDER_STATUSES = ['aguardando_pagamento', 'aguardando_processamento', 'em_producao', 'enviado', 'entregue', 'cancelado'];
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(PUBLIC_DIR, {
@@ -42,7 +50,15 @@ app.use(express.static(PUBLIC_DIR, {
 }));
 
 function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf-8')); }
-function writeJson(file, data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+function writeJson(file, data) {
+  const temporary = `${file}.${crypto.randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(data, null, 2), { mode: 0o600, flag: 'wx' });
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
 function products() { return readJson(FILES.products); }
 function users() { return readJson(FILES.users); }
 function orders() { return readJson(FILES.orders); }
@@ -59,7 +75,9 @@ function verifyPassword(password, stored) {
   const [algo, salt, hash] = String(stored || '').split('$');
   if (algo !== 'scrypt' || !salt || !hash) return false;
   const derived = crypto.scryptSync(password, salt, 64).toString('base64');
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(derived));
+  const storedHash = Buffer.from(hash);
+  const actualHash = Buffer.from(derived);
+  return storedHash.length === actualHash.length && crypto.timingSafeEqual(storedHash, actualHash);
 }
 function safeUser(user) {
   return {
@@ -70,9 +88,12 @@ function safeUser(user) {
     lastAdminSeenAt: user.lastAdminSeenAt || null
   };
 }
+const SESSION_DURATION = 7 * 86400000;
+const activeSession = session => Date.now() - Date.parse(session.createdAt) < SESSION_DURATION;
+
 function createSession(userId) {
-  const token = uuidv4();
-  const all = sessions();
+  const token = crypto.randomUUID();
+  const all = sessions().filter(activeSession);
   all.push({ token, userId, createdAt: new Date().toISOString() });
   saveSessions(all);
   return token;
@@ -81,10 +102,10 @@ function auth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Não autenticado.' });
-  const session = sessions().find(item => item.token === token);
+  const session = sessions().find(item => item.token === token && activeSession(item));
   if (!session) return res.status(401).json({ error: 'Sessão inválida.' });
   const user = users().find(item => item.id === session.userId);
-  if (!user) return res.status(401).json({ error: 'Usuário não encontrado.' });
+  if (!user || (user.role === 'admin' && legacyAdminHash && user.passwordHash === legacyAdminHash)) return res.status(401).json({ error: 'Usuário não encontrado.' });
   req.user = user;
   req.token = token;
   next();
@@ -121,7 +142,10 @@ function normalizeOrderStatus(status, fallback = 'aguardando_processamento') {
 }
 function normalizeAdminOrder(order) {
   const normalizedStatus = normalizeOrderStatus(
-    order.orderStatus === 'pago' ? 'aguardando_processamento' : order.orderStatus,
+    order.orderStatus === 'pago' || (order.orderStatus === 'aguardando_pagamento' && order.paymentStatus === 'approved')
+      ? 'aguardando_processamento'
+      : (!order.paidAt && order.paymentStatus !== 'approved' && order.orderStatus === 'aguardando_processamento')
+        ? 'aguardando_pagamento' : order.orderStatus,
     normalizeOrderStatus(order.shippingStatus, 'aguardando_processamento')
   );
   return {
@@ -133,35 +157,49 @@ function normalizeAdminOrder(order) {
   };
 }
 function cepToRegion(cepRaw) {
-  const cep = String(cepRaw || '').replace(/\D/g, '');
-  if (cep.length !== 8) throw new Error('Informe um CEP válido com 8 dígitos.');
-  const prefix2 = Number(cep.slice(0, 2));
-  const prefix1 = Number(cep[0]);
-  let region = 'sudeste';
-  let state = 'SP';
-  if (prefix2 >= 80 && prefix2 <= 87) { region = 'sul'; state = 'PR'; }
-  else if ((prefix2 >= 88 && prefix2 <= 89) || (prefix2 >= 90 && prefix2 <= 99)) { region = 'sul'; state = prefix2 <= 89 ? 'SC' : 'RS'; }
-  else if ((prefix2 >= 10 && prefix2 <= 19) || (prefix2 >= 20 && prefix2 <= 28)) { region = 'sudeste'; state = prefix2 <= 19 ? 'SP' : 'RJ'; }
-  else if (prefix2 >= 30 && prefix2 <= 39) { region = 'sudeste'; state = 'MG'; }
-  else if (prefix2 >= 29 && prefix2 <= 29) { region = 'sudeste'; state = 'ES'; }
-  else if (prefix2 >= 70 && prefix2 <= 79) { region = 'centro-oeste'; state = prefix2 <= 72 ? 'DF' : 'GO'; }
-  else if (prefix2 >= 60 && prefix2 <= 69) { region = 'norte'; state = 'AM'; }
-  else if (prefix1 === 4 || prefix1 === 5) { region = 'nordeste'; state = 'BA'; }
-  else if (prefix1 === 1 && prefix2 >= 68) { region = 'norte'; state = 'PA'; }
-  else if (prefix1 === 0) { region = 'sudeste'; state = 'SP'; }
+  if (typeof cepRaw !== 'string' || !/^\d{5}-?\d{3}$/.test(cepRaw.trim())) {
+    throw new CheckoutError('Informe um CEP válido com 8 dígitos.');
+  }
+  const cep = cepRaw.trim().replace('-', '');
+  const prefix = Number(cep.slice(0, 5));
+  const ranges = [
+    [19999, 'SP', 'sudeste'], [28999, 'RJ', 'sudeste'], [29999, 'ES', 'sudeste'], [39999, 'MG', 'sudeste'],
+    [48999, 'BA', 'nordeste'], [49999, 'SE', 'nordeste'], [56999, 'PE', 'nordeste'], [57999, 'AL', 'nordeste'],
+    [58999, 'PB', 'nordeste'], [59999, 'RN', 'nordeste'], [63999, 'CE', 'nordeste'], [64999, 'PI', 'nordeste'],
+    [65999, 'MA', 'nordeste'], [68899, 'PA', 'norte'], [68999, 'AP', 'norte'], [69299, 'AM', 'norte'],
+    [69399, 'RR', 'norte'], [69899, 'AM', 'norte'], [69999, 'AC', 'norte'], [72799, 'DF', 'centro-oeste'],
+    [72999, 'GO', 'centro-oeste'], [73699, 'DF', 'centro-oeste'], [76799, 'GO', 'centro-oeste'],
+    [76999, 'RO', 'norte'], [77999, 'TO', 'norte'], [78999, 'MT', 'centro-oeste'], [79999, 'MS', 'centro-oeste'],
+    [87999, 'PR', 'sul'], [89999, 'SC', 'sul'], [99999, 'RS', 'sul']
+  ];
+  if (prefix < 1000) throw new CheckoutError('Informe um CEP válido.');
+  const [, state, region] = ranges.find(([end]) => prefix <= end);
   return { cep, region, state };
 }
+class CheckoutError extends Error {}
+function validateCart(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 50) {
+    throw new CheckoutError('O carrinho deve ter entre 1 e 50 linhas de produtos.');
+  }
+  const catalog = new Map(products().map(product => [product.id, product]));
+  let quantity = 0;
+  return items.map(item => {
+    const product = catalog.get(item?.productId);
+    if (!product || !Number.isFinite(product.price) || product.price <= 0) {
+      throw new CheckoutError('Há um produto indisponível no carrinho.');
+    }
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || (quantity += item.quantity) > 100) {
+      throw new CheckoutError('O carrinho deve ter entre 1 e 100 unidades inteiras.');
+    }
+    if (item.variationId != null && (typeof item.variationId !== 'string' || item.variationId.length > 200)) {
+      throw new CheckoutError('Arte inválida.');
+    }
+    return { product, quantity: item.quantity, variationId: item.variationId };
+  });
+}
 function shippingQuote(cep, items) {
-  const productMap = new Map(products().map(item => [item.id, item]));
-  const totalWeight = items.reduce((sum, item) => {
-    const product = productMap.get(item.productId);
-    return sum + ((product?.weightKg || 0.3) * Number(item.quantity || 1));
-  }, 0);
-
-  const subtotal = items.reduce((sum, item) => {
-    const product = productMap.get(item.productId);
-    return sum + ((product?.price || 0) * Number(item.quantity || 1));
-  }, 0);
+  const totalWeight = items.reduce((sum, item) => sum + (item.product.weightKg || 0.3) * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   const pickupOption = {
     id: 'pickup',
@@ -171,7 +209,7 @@ function shippingQuote(cep, items) {
     regionLabel: 'Retirada em Londrina/PR'
   };
 
-  if (!cep || !String(cep).replace(/\D/g, '')) {
+  if (cep == null || (typeof cep === 'string' && !cep.trim())) {
     return { origin: 'Londrina/PR', region: 'pickup', state: 'PR', options: [pickupOption] };
   }
 
@@ -211,10 +249,9 @@ function shippingQuote(cep, items) {
   };
 }
 function recalcOrder(order) {
-  const subtotal = order.items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
-  const shippingPrice = order.shipping?.price || 0;
-  order.subtotal = Number(subtotal.toFixed(2));
-  order.total = Number((subtotal + shippingPrice).toFixed(2));
+  const subtotal = order.items.reduce((sum, item) => sum + Math.round(item.unitPrice * 100) * item.quantity, 0);
+  order.subtotal = subtotal / 100;
+  order.total = (subtotal + Math.round((order.shipping?.price || 0) * 100)) / 100;
   return order;
 }
 
@@ -317,6 +354,7 @@ function whatsappOrderUrl(order) {
 }
 async function mpGetJson(url) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(7000),
     headers: {
       Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
       'Content-Type': 'application/json'
@@ -326,7 +364,7 @@ async function mpGetJson(url) {
   return response.json();
 }
 async function fetchPaymentById(paymentId) {
-  if (!paymentId || !MP_ACCESS_TOKEN) return null;
+  if (!validPaymentId(paymentId) || !MP_ACCESS_TOKEN) return null;
   return mpGetJson(`https://api.mercadopago.com/v1/payments/${paymentId}`);
 }
 async function searchPaymentsByExternalReference(externalReference) {
@@ -335,43 +373,103 @@ async function searchPaymentsByExternalReference(externalReference) {
   const data = await mpGetJson(`https://api.mercadopago.com/v1/payments/search?${query.toString()}`);
   return Array.isArray(data?.results) ? data.results : [];
 }
-function applyPaymentToOrder(order, payment) {
-  if (!payment) return order;
-  const status = payment.status || payment.status_detail || order.paymentStatus || 'pending';
-  order.paymentStatus = status;
-  order.paymentId = String(payment.id || order.paymentId || '');
-  if (status === 'approved') {
-    if (!ADMIN_ORDER_STATUSES.includes(order.orderStatus)) order.orderStatus = 'aguardando_processamento';
-    if (!ADMIN_ORDER_STATUSES.includes(order.shippingStatus)) order.shippingStatus = 'aguardando_processamento';
-  } else if (status === 'rejected' || status === 'cancelled' || status === 'cancelado') {
-    order.orderStatus = 'cancelado';
-    order.shippingStatus = 'cancelado';
-  }
-  order.updatedAt = new Date().toISOString();
-  return normalizeAdminOrder(order);
+const validPaymentId = id => (typeof id === 'string' || Number.isSafeInteger(id)) && /^\d{1,24}$/.test(String(id));
+const paymentStatuses = new Set(['approved', 'pending', 'in_process', 'authorized', 'rejected', 'cancelled', 'refunded', 'charged_back', 'in_mediation']);
+
+function matchesPayment(order, payment) {
+  return payment?.external_reference === order.id && validPaymentId(payment.id)
+    && payment.currency_id === 'BRL' && Number.isFinite(payment.transaction_amount)
+    && Math.round(payment.transaction_amount * 100) === Math.round(order.total * 100)
+    && paymentStatuses.has(payment.status)
+    && (!order.checkout?.collectorId || String(payment.collector_id) === order.checkout.collectorId)
+    && (order.sandbox === undefined || payment.live_mode === !order.sandbox);
 }
-async function syncOrderPayment(order, explicitPaymentId = null) {
-  let payment = null;
-  if (explicitPaymentId) {
-    try { payment = await fetchPaymentById(explicitPaymentId); } catch {}
-  }
+
+function updateOrder(id, change) {
+  const all = orders();
+  const order = all.find(item => item.id === id);
+  if (!order) return null;
+  if (change(order)) saveOrders(all);
+  return order;
+}
+
+function reconcilePayment(order, payment) {
+  if (!matchesPayment(order, payment)) return false;
+  const paymentId = String(payment.id);
+  const samePayment = String(order.paymentId) === paymentId;
+  if (!samePayment && order.paymentUpdatedAt && ['approved', 'refunded', 'charged_back', 'in_mediation'].includes(order.paymentStatus)) return false;
+  const timestamp = Date.parse(payment.date_last_updated);
+  if (!Number.isFinite(timestamp)) return false;
+  if ((samePayment || payment.status !== 'approved') && Date.parse(order.paymentUpdatedAt) >= timestamp) return false;
+  const wasApproved = order.paymentStatus === 'approved';
+  order.paymentStatus = payment.status;
+  order.paymentId = paymentId;
+  order.paymentUpdatedAt = new Date(timestamp).toISOString();
+  order.updatedAt = new Date().toISOString();
+  if (!wasApproved && payment.status === 'approved') order.paidAt ||= order.updatedAt;
+  Object.assign(order, normalizeAdminOrder(order));
+  return true;
+}
+
+function orderView(order) {
+  const { checkoutKey, checkoutFingerprint, checkout, ...visible } = normalizeAdminOrder(order);
+  return {
+    ...visible,
+    paymentVerified: Boolean(visible.paymentUpdatedAt),
+    checkoutUrl: visible.orderStatus === 'aguardando_pagamento'
+      && (!visible.paymentId || ['rejected', 'cancelled'].includes(visible.paymentStatus)) ? (visible.sandbox ? checkout?.sandboxInitPoint : checkout?.initPoint) : undefined,
+    whatsappUrl: visible.paymentStatus === 'approved' && visible.paymentUpdatedAt ? whatsappOrderUrl(order) : null
+  };
+}
+
+async function syncOrderPayment(order, explicitPaymentId) {
+  const candidate = explicitPaymentId ? await fetchPaymentById(explicitPaymentId).catch(() => null) : null;
+  let payment = matchesPayment(order, candidate) ? candidate : null;
   if (!payment) {
-    try {
-      const found = await searchPaymentsByExternalReference(order.id);
-      payment = found[0] || null;
-    } catch {}
+    const found = await searchPaymentsByExternalReference(order.id);
+    const matching = found.filter(item => matchesPayment(order, item));
+    payment = matching.find(item => String(item.id) === String(order.paymentId) && ['approved','refunded','charged_back','in_mediation'].includes(order.paymentStatus))
+      || matching.find(item => item.status === 'approved') || matching[0];
   }
-  if (payment) applyPaymentToOrder(order, payment);
-  return normalizeAdminOrder(order);
+  return updateOrder(order.id, current => reconcilePayment(current, payment)) || order;
 }
 function getUnseenSalesForAdmin(adminUser) {
   const lastSeenAt = adminUser?.lastAdminSeenAt ? new Date(adminUser.lastAdminSeenAt).getTime() : 0;
   return orders()
-    .filter(order => (order.paymentStatus === 'approved' || order.paymentStatus === 'accredited' || order.orderStatus !== 'aguardando_pagamento'))
-    .filter(order => new Date(order.createdAt || 0).getTime() > lastSeenAt)
-    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    .filter(order => order.paymentStatus === 'approved' && order.paymentUpdatedAt)
+    .filter(order => new Date(order.paidAt || order.createdAt || 0).getTime() > lastSeenAt)
+    .sort((a, b) => new Date(b.paidAt || b.createdAt || 0).getTime() - new Date(a.paidAt || a.createdAt || 0).getTime());
 }
 
+fs.mkdirSync(STORE_DIR, { recursive: true, mode: 0o700 });
+const storeRelativeToPublic = path.relative(fs.realpathSync(PUBLIC_DIR), fs.realpathSync(STORE_DIR));
+if (!storeRelativeToPublic || (!storeRelativeToPublic.startsWith(`..${path.sep}`) && storeRelativeToPublic !== '..' && !path.isAbsolute(storeRelativeToPublic))) {
+  throw new Error('STORE_DATA_DIR deve ficar fora do diretório público.');
+}
+for (const file of [FILES.users, FILES.orders, FILES.sessions]) {
+  if (!fs.existsSync(file)) writeJson(file, []);
+}
+const legacyAdminHash = users().find(user => user.role === 'admin'
+  && user.email?.toLowerCase() === 'admin@artize.com.br'
+  && verifyPassword('123456', user.passwordHash))?.passwordHash;
+const adminEmail = process.env.STORE_ADMIN_EMAIL?.trim().toLowerCase();
+const adminPassword = process.env.STORE_ADMIN_PASSWORD;
+if (adminEmail || adminPassword) {
+  if (!adminEmail || !adminPassword || adminPassword.length < 12 || adminPassword.length > 128) {
+    throw new Error('Configure STORE_ADMIN_EMAIL e STORE_ADMIN_PASSWORD com senha de 12 a 128 caracteres.');
+  }
+  const all = users();
+  const admin = all.find(user => user.email.toLowerCase() === adminEmail);
+  if (admin && admin.role !== 'admin') throw new Error('O e-mail de administração já está cadastrado como cliente.');
+  if (!admin) {
+    all.push({ id: crypto.randomUUID(), name: 'Administração', email: adminEmail, role: 'admin', passwordHash: hashPassword(adminPassword) });
+    saveUsers(all);
+  } else if (!verifyPassword(adminPassword, admin.passwordHash)) {
+    admin.passwordHash = hashPassword(adminPassword);
+    saveUsers(all);
+    saveSessions(sessions().filter(session => session.userId !== admin.id));
+  }
+}
 ensureAdminTrackingFields();
 
 const themeStore = createThemeStore({ localDir: path.join(DATA_DIR, 'appearance') });
@@ -400,17 +498,19 @@ app.get('/api/admin/arts/status', auth, adminOnly, async (req, res) => {
     ? 'Teste local: as artes são salvas em arquivo neste computador. Não há garantia de persistência em hospedagem.'
     : 'Homologação: sincronização indisponível até configurar armazenamento durável. As 195 artes originais continuam disponíveis.' });
 });
+async function listProductArts(product) {
+  if (Object.hasOwn(productArts, product)) return productArts[product];
+  if (product === 'caneca-ceramica') return artCatalog.get();
+  if (product === 'camiseta') return readJson(path.join(DATA_DIR, 'camiseta-arts-index.json'));
+  return squeezeArts(product);
+}
 app.get(['/api/squeeze-arts/:product', '/api/product-arts/:product'], async (req, res) => {
   try {
-    const { product } = req.params;
-    if (Object.hasOwn(productArts, product)) return res.json(productArts[product]);
-    const arts = product === 'camiseta'
-      ? readJson(path.join(DATA_DIR, 'camiseta-arts-index.json'))
-      : squeezeArts(req.params.product);
-    if (!arts) return res.status(404).json({error: 'Modelo não encontrado.'});
-    res.json(await arts);
+    const arts = await listProductArts(req.params.product);
+    if (!arts) return res.status(404).json({ error: 'Modelo não encontrado.' });
+    res.json(arts);
   } catch {
-    res.status(503).json({error: 'Não foi possível carregar as estampas.'});
+    res.status(503).json({ error: 'Não foi possível carregar as estampas.' });
   }
 });
 app.get('/api/caneca-ceramica-arts', async (req, res) => {
@@ -426,153 +526,247 @@ if (durableArts) {
     if (result) console.log(`Catálogo de artes salvo no Neon: ${result.total} artes.`);
   }).catch(() => console.error('Importação inicial de artes não concluída. Consulte o painel administrativo para tentar novamente.'));
 }
-app.post('/api/auth/register', (req, res) => {
+const authAttempts = new Map();
+function limitAuth(req, res, next) {
+  const now = Date.now();
+  const key = req.ip;
+  if (authAttempts.size >= 10000) {
+    for (const [ip, entry] of authAttempts) if (entry.until <= now) authAttempts.delete(ip);
+    if (authAttempts.size >= 10000 && !authAttempts.has(key)) return res.sendStatus(429);
+  }
+  let entry = authAttempts.get(key);
+  if (!entry || entry.until <= now) {
+    entry = { count: 0, until: now + 600000 };
+    authAttempts.set(key, entry);
+  }
+  if (++entry.count > 30) return res.status(429).set('Retry-After', String(Math.ceil((entry.until - now) / 1000)))
+    .json({ error: 'Muitas tentativas. Aguarde alguns minutos.' });
+  next();
+}
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+
+app.post('/api/auth/register', limitAuth, (req, res) => {
   const { name, email, password } = req.body || {};
-  if (!name || !email || !password) return res.status(400).json({ error: 'Nome, e-mail e senha são obrigatórios.' });
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!cleanName || cleanName.length > 120 || cleanEmail.length > 254
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || typeof password !== 'string'
+    || password.length < 8 || password.length > 128) {
+    return res.status(400).json({ error: 'Informe nome, e-mail válido e senha de 8 a 128 caracteres.' });
+  }
   const allUsers = users();
-  if (allUsers.some(user => user.email.toLowerCase() === String(email).toLowerCase())) return res.status(400).json({ error: 'Este e-mail já está cadastrado.' });
+  if (allUsers.some(user => user.email.toLowerCase() === cleanEmail)) return res.status(409).json({ error: 'Este e-mail já está cadastrado.' });
   const user = {
-    id: uuidv4(),
-    name: String(name).trim(),
-    email: String(email).trim().toLowerCase(),
-    passwordHash: hashPassword(String(password)),
-    role: 'customer',
-    createdAt: new Date().toISOString()
+    id: crypto.randomUUID(), name: cleanName, email: cleanEmail, passwordHash: hashPassword(password),
+    role: 'customer', createdAt: new Date().toISOString()
   };
   allUsers.push(user);
   saveUsers(allUsers);
-  const token = createSession(user.id);
-  res.status(201).json({ token, user: safeUser(user) });
+  res.status(201).json({ token: createSession(user.id), user: safeUser(user) });
 });
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', limitAuth, (req, res) => {
   const { email, password } = req.body || {};
-  const user = users().find(item => item.email.toLowerCase() === String(email).trim().toLowerCase());
-  if (!user || !verifyPassword(String(password), user.passwordHash)) return res.status(401).json({ error: 'Credenciais inválidas.' });
-  const token = createSession(user.id);
-  res.json({ token, user: safeUser(user) });
+  const user = typeof email === 'string' && email.length <= 254
+    ? users().find(item => item.email.toLowerCase() === email.trim().toLowerCase()) : null;
+  if (!user || typeof password !== 'string' || password.length > 128
+    || (user.role === 'admin' && legacyAdminHash && user.passwordHash === legacyAdminHash) || !verifyPassword(password, user.passwordHash)) {
+    return res.status(401).json({ error: 'Credenciais inválidas.' });
+  }
+  res.json({ token: createSession(user.id), user: safeUser(user) });
+});
+app.post('/api/auth/logout', auth, (req, res) => {
+  saveSessions(sessions().filter(session => session.token !== req.token && activeSession(session)));
+  res.sendStatus(204);
 });
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
-app.post('/api/shipping/quote', (req, res) => {
+app.post('/api/shipping/quote', (req, res, next) => {
   try {
     const { cep, items } = req.body || {};
-    if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Carrinho vazio.' });
-    res.json(shippingQuote(cep, items));
+    const cart = validateCart(items);
+    const subtotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0) / 100;
+    res.json({ ...shippingQuote(cep, cart), subtotal });
   } catch (error) {
+    if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
   }
 });
+
+const activeCheckouts = new Map();
+function buildPreference(order) {
+  const items = order.items.map(item => ({
+    id: item.variationId || item.productId, title: item.name, quantity: item.quantity,
+    currency_id: 'BRL', unit_price: item.unitPrice
+  }));
+  if (order.shipping.price > 0) items.push({
+    id: `shipping-${order.shipping.id}`, title: order.shipping.label, quantity: 1,
+    currency_id: 'BRL', unit_price: order.shipping.price
+  });
+  const returnUrl = `${BASE_URL}/pages/resultado.html?order_id=${order.id}`;
+  const useWebhook = BASE_URL.startsWith('https://') && MP_WEBHOOK_SECRET;
+  return {
+    items,
+    payer: { name: order.customer.name, email: order.customer.email },
+    back_urls: { success: returnUrl, failure: returnUrl, pending: returnUrl },
+    ...(BASE_URL.startsWith('https://') && { auto_return: 'approved' }),
+    external_reference: order.id,
+    ...(useWebhook && { notification_url: `${BASE_URL}/api/payments/webhook?source_news=webhooks` })
+  };
+}
+
+function checkoutLink(value) {
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !/(^|\.)mercadopago\.com(\.br)?$/.test(url.hostname) || url.username || url.password) {
+    throw new Error('URL inesperada do Mercado Pago.');
+  }
+  return url.href;
+}
+
+async function createPreference(order) {
+  const result = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': order.id
+    },
+    signal: AbortSignal.timeout(7000),
+    body: JSON.stringify(buildPreference(order))
+  });
+  if (!result.ok) throw new Error(`Mercado Pago respondeu ${result.status}`);
+  const response = await result.json();
+  const checkout = { initPoint: checkoutLink(response.init_point), sandboxInitPoint: checkoutLink(response.sandbox_init_point) };
+  const checkoutUrl = order.sandbox ? checkout.sandboxInitPoint : checkout.initPoint;
+  if (!checkoutUrl) throw new Error('URL de checkout indisponível.');
+  updateOrder(order.id, current => {
+    current.checkout = { ...checkout, collectorId: validPaymentId(response.collector_id) ? String(response.collector_id) : null };
+    return true;
+  });
+  return { orderId: order.id, checkoutUrl, ...checkout };
+}
+
+async function resolveOrderItems(cart) {
+  const artLists = new Map();
+  return Promise.all(cart.map(async ({ product, quantity, variationId }) => {
+    const needsArt = variationId || Object.hasOwn(productArts, product.id);
+    if (needsArt && !artLists.has(product.id)) artLists.set(product.id, listProductArts(product.id));
+    const collection = needsArt ? await artLists.get(product.id) : null;
+    const art = variationId ? collection?.find(entry => entry.id === variationId) : null;
+    if ((variationId && !art) || (Object.hasOwn(productArts, product.id) && !art)) {
+      throw new CheckoutError(`Escolha uma arte válida para ${product.name}.`);
+    }
+    return {
+      productId: product.id, name: art ? `${product.name} • ${art.name}` : product.name,
+      quantity, unitPrice: product.price, image: art?.image ?? product.image,
+      ...(art && { variationId: art.id })
+    };
+  }));
+}
+
 app.post('/api/checkout/create-preference', auth, async (req, res) => {
   try {
-    const { items, shipping, cep } = req.body || {};
-    if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Carrinho vazio.' });
-    if (!shipping?.label || typeof shipping?.price !== 'number') return res.status(400).json({ error: 'Frete inválido.' });
-    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Configure o MP_ACCESS_TOKEN antes de criar pagamentos.' });
-    const productMap = new Map(products().map(item => [item.id, item]));
-    const orderItems = items.map(item => {
-      const product = productMap.get(item.productId);
-      if (!product || !Number.isFinite(product.price) || product.price <= 0) throw new Error(`Produto indisponível: ${item.productId}`);
-      const collection = Object.hasOwn(productArts, product.id) ? productArts[product.id] : null;
-      const art = collection?.find(entry => entry.id === item.variationId);
-      if (collection && !art) throw new Error(`Escolha uma arte válida para ${product.name}.`);
-      return {
-        productId: product.id,
-        name: art ? `${product.name} • ${art.name}` : product.name,
-        quantity: Number(item.quantity || 1),
-        unitPrice: Number(product.price),
-        image: art?.image ?? product.image,
-        ...(art && { variationId: art.id })
-      };
+    const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal } = req.body || {};
+    const key = req.get('Idempotency-Key');
+    if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
+    const cart = validateCart(items);
+    const quote = shippingQuote(cep, cart);
+    const selected = quote.options.find(option => option.id === shippingId);
+    if (!selected) throw new CheckoutError('Selecione uma modalidade de frete disponível.');
+    const delivery = selected.id === 'pickup' ? null : Object.fromEntries(
+      ['street', 'number', 'district', 'city', 'complement'].map(field => [
+        field, typeof address?.[field] === 'string' ? address[field].trim() : ''
+      ])
+    );
+    if (delivery && (['street', 'number', 'district', 'city'].some(field => !delivery[field])
+      || Object.values(delivery).some(value => value.length > 120))) {
+      throw new CheckoutError('Preencha rua, número, bairro e cidade para entrega.');
+    }
+    if (!MP_ACCESS_TOKEN || ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && (!process.env.STORE_DATA_DIR || !MP_WEBHOOK_SECRET || !BASE_URL.startsWith('https://')))) {
+      return res.status(503).json({ error: 'Pagamento indisponível no momento.' });
+    }
+
+    const expectedTotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, Math.round(selected.price * 100));
+    if (quotedTotal !== expectedTotal) {
+      return res.status(409).json({ code: 'quote_changed', error: 'O total mudou. Calcule o frete novamente antes de pagar.' });
+    }
+    const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
+      cart.map(item => [item.product.id, item.quantity, item.variationId || null]),
+      shippingId, selected.id === 'pickup' ? null : cepToRegion(cep).cep, delivery
+    ])).digest('hex');
+    let order = orders().find(item => item.customer.id === req.user.id && item.checkoutKey === key);
+    if (!order) {
+      const orderItems = await resolveOrderItems(cart);
+      const all = orders();
+      order = all.find(item => item.customer.id === req.user.id && item.checkoutKey === key);
+      if (!order) {
+        const now = new Date().toISOString();
+        order = normalizeAdminOrder(recalcOrder({
+          id: crypto.randomUUID(), checkoutKey: key, checkoutFingerprint: fingerprint, sandbox: MP_SANDBOX,
+          customer: { id: req.user.id, name: req.user.name, email: req.user.email },
+          items: orderItems,
+          shipping: { ...selected, cep: delivery ? cepToRegion(cep).cep : '', origin: quote.origin, ...(delivery && { address: { ...delivery, state: quote.state } }) },
+          paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, createdAt: now, updatedAt: now
+        }));
+        all.unshift(order);
+        saveOrders(all);
+      }
+    }
+    if (order.checkoutFingerprint !== fingerprint) return res.status(409).json({ error: 'O carrinho mudou. Recalcule o frete e tente novamente.' });
+    if ((order.paymentId && !['rejected', 'cancelled'].includes(order.paymentStatus)) || order.orderStatus !== 'aguardando_pagamento') {
+      return res.status(409).json({ error: 'Esta compra já está em acompanhamento na página de pedidos.' });
+    }
+    if (Math.round(order.total * 100) !== expectedTotal) {
+      return res.status(409).json({ code: 'attempt_changed', error: 'O valor desta tentativa mudou. Recalcule o frete para iniciar outra.' });
+    }
+    if (order.checkout) return res.json({
+      orderId: order.id, checkoutUrl: order.sandbox ? order.checkout.sandboxInitPoint : order.checkout.initPoint,
+      initPoint: order.checkout.initPoint, sandboxInitPoint: order.checkout.sandboxInitPoint
     });
-    const order = normalizeAdminOrder(recalcOrder({
-      id: uuidv4(),
-      customer: { id: req.user.id, name: req.user.name, email: req.user.email },
-      items: orderItems,
-      shipping: { id: shipping.id, label: shipping.label, price: Number(shipping.price), days: shipping.days, cep: String(cep || ''), origin: 'Londrina/PR' },
-      paymentStatus: 'pending',
-      orderStatus: 'aguardando_pagamento',
-      shippingStatus: 'aguardando_processamento',
-      paymentId: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }));
-    const allOrders = orders();
-    allOrders.unshift(order);
-    saveOrders(allOrders);
-
-    const mpItems = order.items.map(item => ({ id: item.productId, title: item.name, quantity: item.quantity, currency_id: 'BRL', unit_price: item.unitPrice }));
-    mpItems.push({ id: `shipping-${order.shipping.id}`, title: order.shipping.label, quantity: 1, currency_id: 'BRL', unit_price: order.shipping.price });
-
-    const client = new MercadoPagoConfig({ accessToken: MP_ACCESS_TOKEN });
-    const preference = new Preference(client);
-    const body = {
-      items: mpItems,
-      payer: { name: req.user.name, email: req.user.email },
-      back_urls: {
-        success: `${BASE_URL}/pages/resultado.html?order_id=${order.id}`,
-        failure: `${BASE_URL}/pages/resultado.html?order_id=${order.id}`,
-        pending: `${BASE_URL}/pages/resultado.html?order_id=${order.id}`
-      },
-      auto_return: 'approved',
-      external_reference: order.id,
-      notification_url: BASE_URL.startsWith('http://localhost') ? undefined : `${BASE_URL}/api/payments/webhook`
-    };
-    const response = await preference.create({ body });
-    res.json({ orderId: order.id, initPoint: response.init_point, sandboxInitPoint: response.sandbox_init_point });
+    if (!activeCheckouts.has(order.id)) {
+      activeCheckouts.set(order.id, createPreference(order).finally(() => activeCheckouts.delete(order.id)));
+    }
+    res.json(await activeCheckouts.get(order.id));
   } catch (error) {
-    res.status(500).json({ error: error.message || 'Não foi possível gerar o checkout.' });
+    if (error instanceof CheckoutError) return res.status(400).json({ error: error.message });
+    res.status(502).json({ error: 'Não foi possível abrir o pagamento. Tente novamente em instantes.' });
   }
 });
-app.post('/api/orders/:id/return-update', async (req, res) => {
-  const all = orders();
-  const order = all.find(item => item.id === req.params.id);
+
+function ownOrder(req, res, next) {
+  const order = orders().find(item => item.id === req.params.id && item.customer.id === req.user.id);
   if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
-  const { paymentStatus, paymentId } = req.body || {};
-  if (paymentStatus) order.paymentStatus = paymentStatus;
-  if (paymentId) order.paymentId = String(paymentId);
-  if (paymentStatus === 'approved' || paymentStatus === 'accredited') {
-    order.orderStatus = normalizeOrderStatus(order.orderStatus, 'aguardando_processamento');
-    order.shippingStatus = normalizeOrderStatus(order.shippingStatus, 'aguardando_processamento');
+  req.order = order;
+  next();
+}
+
+app.get('/api/orders/my', auth, (req, res) => {
+  res.json(orders().filter(order => order.customer.id === req.user.id).map(orderView));
+});
+app.get('/api/orders/:id', auth, ownOrder, (req, res) => res.json(orderView(req.order)));
+app.post('/api/orders/:id/sync-payment', auth, ownOrder, async (req, res) => {
+  const { paymentId } = req.body || {};
+  if (paymentId != null && !validPaymentId(paymentId)) return res.status(400).json({ error: 'Identificador de pagamento inválido.' });
+  try {
+    const order = orderView(await syncOrderPayment(req.order, paymentId));
+    res.json({ order, whatsappUrl: order.whatsappUrl });
+  } catch {
+    res.status(502).json({ error: 'A confirmação está temporariamente indisponível. Tente novamente em instantes.' });
   }
-  await syncOrderPayment(order, paymentId);
-  saveOrders(all);
-  res.json({ ok: true, order, whatsappUrl: order.paymentStatus === 'approved' ? whatsappOrderUrl(order) : null });
 });
-app.get('/api/orders/public/:id', async (req, res) => {
-  const all = orders();
-  const order = all.find(item => item.id === req.params.id);
-  if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
-  await syncOrderPayment(order);
-  saveOrders(all);
-  res.json({ ...order, whatsappUrl: order.paymentStatus === 'approved' ? whatsappOrderUrl(order) : null });
-});
-app.get('/api/orders/my', auth, async (req, res) => {
-  const all = orders();
-  const mine = all.filter(item => item.customer.id === req.user.id);
-  for (const order of mine.filter(item => item.paymentStatus !== 'approved')) {
-    await syncOrderPayment(order);
-  }
-  saveOrders(all);
-  res.json(mine.map(order => ({ ...normalizeAdminOrder(order), whatsappUrl: order.paymentStatus === 'approved' ? whatsappOrderUrl(order) : null })));
-});
-app.post('/api/orders/:id/sync-payment', async (req, res) => {
-  const all = orders();
-  const order = all.find(item => item.id === req.params.id);
-  if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
-  const paymentId = req.body?.paymentId || req.query?.paymentId || null;
-  await syncOrderPayment(order, paymentId);
-  saveOrders(all);
-  res.json({ order, whatsappUrl: order.paymentStatus === 'approved' ? whatsappOrderUrl(order) : null });
-});
-app.get('/api/admin/orders', auth, adminOnly, async (req, res) => {
+app.get('/api/admin/orders', auth, adminOnly, (req, res) => {
   const selectedStatus = String(req.query.status || 'todos');
-  const all = orders();
-  for (const order of all.filter(item => item.paymentStatus !== 'approved')) {
-    await syncOrderPayment(order);
-  }
-  saveOrders(all);
-  const normalized = all.map(order => ({ ...normalizeAdminOrder(order), whatsappUrl: order.paymentStatus === 'approved' ? whatsappOrderUrl(order) : null }));
+  const normalized = orders().map(orderView);
   const filtered = selectedStatus === 'todos' ? normalized : normalized.filter(order => order.orderStatus === selectedStatus);
   res.json({ statuses: ADMIN_ORDER_STATUSES, orders: filtered, totalOrders: normalized.length });
+});
+app.post('/api/admin/orders/:id/sync-payment', auth, adminOnly, async (req, res) => {
+  const order = orders().find(item => item.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
+  try {
+    res.json(orderView(await syncOrderPayment(order)));
+  } catch {
+    res.status(502).json({ error: 'A confirmação está temporariamente indisponível.' });
+  }
 });
 app.patch('/api/admin/orders/:id/status', auth, adminOnly, (req, res) => {
   const requestedStatus = normalizeOrderStatus(req.body?.orderStatus || req.body?.shippingStatus, null);
@@ -580,13 +774,18 @@ app.patch('/api/admin/orders/:id/status', auth, adminOnly, (req, res) => {
   const all = orders();
   const order = all.find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
+  if (!['aguardando_pagamento', 'cancelado'].includes(requestedStatus) && (order.paymentStatus !== 'approved' || !order.paymentUpdatedAt)) {
+    return res.status(409).json({ error: 'Aguarde a confirmação do pagamento para iniciar o atendimento.' });
+  }
+  if (requestedStatus === 'aguardando_pagamento' && order.paymentStatus === 'approved') {
+    return res.status(409).json({ error: 'Este pagamento já foi confirmado.' });
+  }
   order.orderStatus = requestedStatus;
   order.shippingStatus = requestedStatus;
-  if (requestedStatus === 'cancelado') order.paymentStatus = order.paymentStatus === 'approved' ? 'approved' : (order.paymentStatus || 'cancelled');
   order.lastStatusChangeAt = new Date().toISOString();
   order.updatedAt = new Date().toISOString();
   saveOrders(all);
-  res.json(normalizeAdminOrder(order));
+  res.json(orderView(order));
 });
 app.get('/api/admin/notifications/new-sales', auth, adminOnly, (req, res) => {
   const unseen = getUnseenSalesForAdmin(req.user).map(order => ({
@@ -611,25 +810,32 @@ app.post('/api/admin/notifications/new-sales/ack', auth, adminOnly, (req, res) =
   saveUsers(allUsers);
   res.json({ ok: true, lastAdminSeenAt: admin.lastAdminSeenAt });
 });
-app.post('/api/payments/webhook', express.json({ type: '*/*' }), async (req, res) => {
-  try {
-    const paymentId = req.body?.data?.id || req.query?.id || req.query?.['data.id'] || null;
-    if (paymentId) {
-      const payment = await fetchPaymentById(paymentId).catch(() => null);
-      const externalReference = payment?.external_reference;
-      if (externalReference) {
-        const all = orders();
-        const order = all.find(item => item.id === externalReference);
-        if (order) {
-          applyPaymentToOrder(order, payment);
-          saveOrders(all);
-        }
-      }
-    }
-    res.status(200).send('ok');
-  } catch {
-    res.status(200).send('ok');
+app.post('/api/payments/webhook', async (req, res) => {
+  if (!MP_ACCESS_TOKEN || !MP_WEBHOOK_SECRET) return res.sendStatus(503);
+  const paymentId = req.query['data.id'];
+  const requestId = req.get('x-request-id');
+  const signature = Object.fromEntries((req.get('x-signature') || '').split(',').map(part => part.trim().split('=')));
+  const { ts, v1 } = signature;
+  if (!validPaymentId(paymentId) || !requestId || !/^\d{10,13}$/.test(ts || '') || !/^[a-f0-9]{64}$/i.test(v1 || '')) {
+    return res.sendStatus(401);
   }
+  const expected = crypto.createHmac('sha256', MP_WEBHOOK_SECRET)
+    .update(`id:${paymentId};request-id:${requestId};ts:${ts};`).digest();
+  if (!crypto.timingSafeEqual(expected, Buffer.from(v1, 'hex'))) return res.sendStatus(401);
+  if (req.body?.type !== 'payment' && req.query.type !== 'payment') return res.sendStatus(200);
+  try {
+    const payment = await fetchPaymentById(paymentId);
+    if (payment?.external_reference) updateOrder(payment.external_reference, order => reconcilePayment(order, payment));
+    res.sendStatus(200);
+  } catch {
+    res.sendStatus(503);
+  }
+});
+app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
+app.use('/api', (error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = [400, 413, 415].includes(error.status) ? error.status : 500;
+  res.status(status).json({ error: status === 500 ? 'Não foi possível concluir a solicitação.' : 'Corpo da solicitação inválido.' });
 });
 app.get('*', (req, res) => {
   if (req.path === '/' || req.path === '') return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
