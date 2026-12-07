@@ -1,15 +1,10 @@
-import { addToCart, api, businessDays } from '/js/app.js';
+import { addToCart } from '/js/app.js';
 import { ART_CATEGORIES, buildCategories, filterArts, categoryPath as pathForCategory } from '/js/art-categories.js';
 
 const artGrid = document.getElementById('artGrid');
 const themeFilters = document.getElementById('themeFilters');
 const filterSummary = document.getElementById('filterSummary');
-const selectedArtName = document.getElementById('selectedArtName');
-const selectedArtDescription = document.getElementById('selectedArtDescription');
-const selectedThemeEyebrow = document.getElementById('selectedThemeEyebrow');
-const totalArtsLabel = document.getElementById('totalArtsLabel');
 const purchaseFeedback = document.getElementById('customizerFeedback');
-const purchaseButtons = [...document.querySelectorAll('[data-add-art]')];
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 let quantity = 1;
 let feedbackTimer;
@@ -47,7 +42,6 @@ function updateQuantity(value) {
   document.getElementById('artPurchaseTotal').textContent = valid && baseProduct?.price != null
     ? money.format(baseProduct.price * value) : '';
   dialogError.hidden = true;
-  document.dispatchEvent(new Event('artize:quantity-change'));
 }
 
 function stepQuantity(step) {
@@ -114,18 +108,6 @@ function updateThemeUi(filteredCount) {
       : filteredCount ? `${categoryPath(currentTheme, currentSubcategory)} · ${filteredCount} artes disponíveis.`
       : `${categoryPath(currentTheme, currentSubcategory)} · Em breve`;
   }
-
-  if (selectedThemeEyebrow) {
-    selectedThemeEyebrow.textContent = currentTheme === 'todos'
-      ? 'Coleções temáticas'
-      : `Coleção ${categoryPath(currentTheme, currentSubcategory)}`;
-  }
-
-  if (totalArtsLabel) {
-    totalArtsLabel.textContent = currentTheme === 'todos'
-      ? `${filteredCount} artes disponíveis`
-      : filteredCount ? `${filteredCount} artes em ${categoryPath(currentTheme, currentSubcategory)}` : 'Uma nova coleção está chegando';
-  }
 }
 
 function artLabel(art) {
@@ -137,17 +119,12 @@ function artLabel(art) {
 }
 
 function syncSelectedArt() {
-  document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = !selectedArt || baseProduct?.price == null);
   if (!selectedArt) {
     activeCard?.classList.remove('active');
     activeCard = null;
-    if (selectedArtName) selectedArtName.textContent = 'Escolha outra coleção enquanto as novidades chegam';
-    if (selectedArtDescription) selectedArtDescription.textContent = 'Coleção ainda indisponível nesta homologação.';
     return;
   }
 
-  if (selectedArtName) selectedArtName.textContent = artLabel(selectedArt);
-  if (selectedArtDescription) selectedArtDescription.textContent = '';
   for (const card of new Set([activeCard,cards.get(selectedArt.id)])) {
     if(!card)continue;
     const active = card.dataset.artId === selectedArt.id;
@@ -276,96 +253,23 @@ const productGallery = customProductPage || shirtPage || clockPage || document.b
 const galleryCategory = shirtPage ? 'Camisetas' : clockPage ? 'Relógios' : 'Squeezes';
 const productSlug = !productGallery ? 'caneca-ceramica' : shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || (customProductPage ? '' : 'squeeze-aluminio');
 
-function addPurchaseDetails(product) {
-  const section = document.createElement('div');
-  section.className = 'product-purchase-details stack compact';
-  const details = document.createElement('p');
-  const specs = [
-    ['Material', product.specifications?.material],
-    ['Capacidade', product.specifications?.capacity],
-    ['Dimensões', product.specifications?.dimensions]
-  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(' · ');
-  details.textContent = [specs || product.meta, product.productionDays
-    ? `Produção em até ${businessDays(product.productionDays)} após confirmação do pagamento.`
-    : 'Prazo de produção a confirmar com a loja.'].filter(Boolean).join(' · ');
-  section.append(details);
-  if (product.price != null) {
-    const form = document.createElement('form');
-    form.className = 'stack compact';
-    const label = document.createElement('label');
-    label.textContent = 'CEP para simular o frete';
-    const cep = document.createElement('input');
-    Object.assign(cep, { className: 'field', inputMode: 'numeric', autocomplete: 'postal-code',
-      placeholder: '00000-000', maxLength: 9, pattern: '[0-9]{5}-?[0-9]{3}', required: true });
-    label.append(cep);
-    const button = document.createElement('button');
-    Object.assign(button, { className: 'ghost-btn', type: 'submit', textContent: 'Simular frete' });
-    const result = document.createElement('div');
-    result.setAttribute('role', 'status');
-    form.append(label, button, result);
-    let revision = 0;
-    function clearFreightQuote() {
-      revision++;
-      result.textContent = '';
-      button.disabled = false;
-    }
-    cep.addEventListener('input', clearFreightQuote);
-    document.addEventListener('artize:quantity-change', clearFreightQuote);
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-        result.textContent = 'Informe uma quantidade de 1 a 100 unidades.';
-        return;
-      }
-      const current = ++revision;
-      button.disabled = true;
-      result.textContent = 'Consultando frete…';
-      try {
-        const quote = await api('/api/shipping/quote', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cep: cep.value, items: [{ productId: product.id, quantity }] })
-        });
-        if (revision !== current) return;
-        const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-        result.replaceChildren(...quote.options.map(option => {
-          const line = document.createElement('div');
-          line.textContent = option.id === 'pickup' ? option.regionLabel
-            : `${option.label} · ${money.format(option.price)} · até ${businessDays(option.days)} após postagem`;
-          return line;
-        }));
-        if (quote.notice) result.append(document.createTextNode(quote.notice));
-      } catch (error) {
-        if (revision === current) result.textContent = error.message;
-      } finally {
-        if (revision === current) button.disabled = false;
-      }
-    });
-    section.append(form);
-  } else if (product.quoteUrl) {
-    const link = document.createElement('a');
-    link.className = 'ghost-btn';
-    link.href = product.quoteUrl;
-    link.textContent = 'Consultar preço no WhatsApp';
-    link.target = '_blank';
-    link.rel = 'noopener';
-    section.append(link);
-  }
-  document.querySelector('.summary-price-row').after(section);
-}
-
 async function loadGalleryProduct() {
   const response = await fetch('/api/products');
   if (!response.ok) throw new Error('Catálogo indisponível.');
   const products = await response.json();
   baseProduct = products.find(product => product.slug === productSlug && (!productGallery || (customProductPage ? product.customizerUrl : clockPage || product.category === galleryCategory)));
   if (!baseProduct) throw new Error('Modelo não encontrado.');
-  const price = baseProduct.price == null ? 'Preço sob consulta' : new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'}).format(baseProduct.price);
   document.title = 'Artize | ' + baseProduct.name;
-  document.querySelector('h1').textContent = baseProduct.name;
-  document.querySelector('.summary-price-row strong').textContent = price;
-  if (customProductPage) document.querySelector('.summary-copy').textContent = baseProduct.description;
-  purchaseButtons.forEach(button => { button.hidden = baseProduct.price == null; });
-  addPurchaseDetails(baseProduct);
+  document.getElementById('productTitle').textContent = baseProduct.name;
+  if (baseProduct.quoteUrl) {
+    const link = document.createElement('a');
+    link.className = 'ghost-btn';
+    link.href = baseProduct.quoteUrl;
+    link.textContent = 'Consultar preço no WhatsApp';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    document.querySelector('.customizer-section-head').append(link);
+  }
 }
 
 async function loadArtes() {
@@ -397,7 +301,6 @@ async function loadArtes() {
     renderArts();
   } catch (error) {
     console.error(error);
-    if (totalArtsLabel) totalArtsLabel.textContent = 'Sem artes disponíveis';
     if (filterSummary) filterSummary.textContent = 'Não foi possível carregar as artes.';
     artGrid.innerHTML = '<p class="feedback error">Nenhuma arte foi encontrada. Tente novamente mais tarde.</p>';
   }
@@ -428,7 +331,6 @@ purchaseForm.addEventListener('submit', event => {
   purchaseFeedback.textContent = quantity === 1 ? '1 unidade adicionada ao carrinho.' : `${quantity} unidades adicionadas ao carrinho.`;
   feedbackTimer = setTimeout(() => { purchaseFeedback.textContent = ''; }, 4500);
 });
-purchaseButtons.forEach(button => button.addEventListener('click', () => showArtDialog(selectedArt, true)));
 
 window.addEventListener('load', () => {
   if (window.location.hash === '#escolha-arte') {

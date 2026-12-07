@@ -220,11 +220,19 @@ checkout.addEventListener('click', () => {
   const destination = toDoor
     ? [formAddress.street, formAddress.number, formAddress.district, formAddress.city, formAddress.complement, cep.value].filter(Boolean).join(', ')
     : 'Retirada em Londrina/PR';
+  const specRow = (index) => {
+    const detail = quote.specifications?.[index];
+    if (!detail) return '';
+    const labels = [['Material', detail.material], ['Capacidade', detail.capacity], ['Dimensões', detail.dimensions]];
+    const content = labels.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(' · ');
+    return content ? `<div><small>${escapeHtml(content)}</small></div>` : '';
+  };
   reviewDetails.innerHTML = `
     <ul class="review-items">${cart.map((item, index) => `<li>
       <img src="${escapeHtml(item.image)}" alt="" width="56" height="56">
       <div><strong>${escapeHtml(item.baseName || item.name)}</strong>
       ${item.variation ? `<div>${escapeHtml(item.variation)}</div>` : ''}
+      ${specRow(index)}
       <small>${item.quantity} × ${BRL.format(quote.unitPrices[index])}</small></div></li>`).join('')}</ul>
     <dl class="review-totals">
       <div><dt>Recebimento</dt><dd>${escapeHtml(selectedShipping.label)} · ${escapeHtml(destination)}</dd></div>

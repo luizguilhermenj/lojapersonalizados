@@ -41,38 +41,10 @@
 
 
   <main id="main-content" tabindex="-1" class="container page-stack customizer-page">
-    <section class="customizer-hero card">
-      <div class="product-summary">
-        <span class="eyebrow" id="selectedThemeEyebrow">Coleções temáticas</span>
-        <h1>Caneca de Cerâmica</h1>
-        <span class="inventory-pill" id="totalArtsLabel">Carregando artes...</span>
-        <p class="summary-copy">Escolha um tema, navegue pelos mockups reais e adicione ao carrinho exatamente a arte desejada. Veja a prévia da sua escolha antes de adicionar ao carrinho.</p>
-        <div class="summary-price-row">
-          <strong>Consultando preço…</strong>
-          <span>Caneca base + arte da coleção escolhida</span>
-        </div>
-        <div class="summary-points">
-          <span>✔ Cerâmica clássica</span>
-          <span>✔ Filtro por tema</span>
-          <span>✔ Mockups reais</span>
-        </div>
-        <div class="selection-box" id="selectionBox">
-          <small>Arte escolhida</small>
-          <strong id="selectedArtName">Selecione uma arte</strong>
-          <span id="selectedArtDescription" hidden></span>
-        </div>
-        <div class="cta-row">
-          <button id="addSelectedArtBtn" data-add-art disabled class="primary-btn" type="button">Adicionar ao carrinho</button>
-          <a class="ghost-btn" href="/pages/carrinho.html">Ir para o carrinho</a>
-        </div>
-        <p id="customizerFeedback" class="feedback" role="status" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section id="escolha-arte" class="card">
+    <section id="escolha-arte" class="card" aria-labelledby="productTitle">
       <div class="section-head customizer-section-head">
         <div>
-          <h2>Escolha a arte</h2>
+          <h1 id="productTitle">Caneca de Cerâmica</h1>
           <span class="section-helper">Escolha uma categoria e explore os estilos para encontrar sua arte.</span>
         </div>
       </div>
@@ -84,6 +56,7 @@
         </section>
       </div>
       <div id="filterSummary" class="filter-summary" role="status" aria-live="polite">Mostrando todas as artes disponíveis.</div>
+      <p id="customizerFeedback" class="feedback" role="status" aria-live="polite"></p>
       <div id="artGrid" class="art-grid" aria-label="Artes disponíveis"></div>
       <button id="loadMoreArts" class="ghost-btn load-more" type="button" hidden>Mostrar mais artes</button>
     </section>

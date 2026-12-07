@@ -266,12 +266,12 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         for (const card of cards) {
           await page.goto(card.href, { waitUntil: 'domcontentloaded' });
           await page.locator('.art-card').first().waitFor();
-          assert.equal(await page.locator('.customizer-hero img').count(), 0);
+          assert.equal(await page.locator('.customizer-hero').count(), 0);
           if (card.requiresQuote) {
             const quote = page.getByRole('link', { name: 'Consultar preço no WhatsApp' });
             await quote.waitFor();
             assert.match(await quote.getAttribute('href'), /^https:\/\/wa\.me\//);
-            assert.equal(await page.locator('button[data-add-art]:visible').count(), 0);
+            assert.equal(await page.locator('.art-card-buy:visible').count(), 0);
             continue;
           }
           const art = page.locator('.art-card').first();
@@ -338,10 +338,8 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.route(url => url.hostname === 'sandbox.mercadopago.com.br',
           route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Checkout de teste</h1>' }));
         await page.goto(base + '/pages/caneca-ceramica.html', { waitUntil: 'domcontentloaded' });
-        await page.getByLabel('CEP para simular o frete').fill('68000-000');
-        await page.getByRole('button', { name: 'Simular frete' }).click();
-        await page.getByText('PAC · Correios ·', { exact: false }).waitFor();
-        await page.locator('button[data-add-art]:visible').first().click();
+        assert.equal(await page.getByLabel('CEP para simular o frete').count(), 0);
+        await page.locator('.art-card-buy').first().click();
         await page.locator('#artPurchaseForm button[type="submit"]').click();
         await page.goto(base + '/pages/carrinho.html');
         await page.locator('.cart-item').waitFor();
@@ -370,6 +368,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.locator('#checkoutBtn').click();
         await page.locator('#orderReview').getByText('Retirada em Londrina/PR', { exact: false }).first().waitFor();
         assert.equal(await page.locator('#orderReview img').count(), 1);
+        await page.locator('#orderReview').getByText('Material: Cerâmica').waitFor();
         await page.locator('#orderReview').getByText('Até 3 dias úteis', { exact: false }).waitFor();
         await page.locator('#confirmCheckout').click();
         const response = await providerResponse;

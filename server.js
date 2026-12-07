@@ -668,7 +668,8 @@ app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
     const quote = await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
     const unitPrices = cart.map(({ product }) => product.price);
-    res.json({ ...quote, options, subtotal, productionDays: cartProductionDays(cart), unitPrices,
+    const specifications = cart.map(({ product }) => product.specifications || null);
+    res.json({ ...quote, options, subtotal, productionDays: cartProductionDays(cart), unitPrices, specifications,
       couponCode: promotion?.code ?? null, discount: (promotion?.discountCents ?? 0) / 100 });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
