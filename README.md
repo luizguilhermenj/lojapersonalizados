@@ -152,6 +152,6 @@ Em **Admin → Preços e cupons**, salve o preço de cada produto e crie ou edit
 
 ### Personalização de canecas com imagem enviada
 
-Caneca de Cerâmica e Caneca Chopp oferecem **Personalizar com minha arte**, além de **Adicionar um rosto à arte** no pop-up de compra de uma estampa. A prévia na página permite ajustar posição e tamanho. É uma simulação visual, e a produção recebe a imagem tratada, a referência da estampa (quando houver) e os ajustes registrados no pedido.
+Caneca de Cerâmica e Caneca Chopp oferecem **Personalizar com minha arte**, além de **Adicionar um rosto à arte** no pop-up de compra de uma estampa. A prévia centraliza a imagem enviada automaticamente. É uma simulação visual, e a produção recebe a imagem tratada, a referência da estampa (quando houver) e os ajustes registrados no pedido.
 
 O cliente pode montar a prévia como visitante e precisa entrar para enviar o arquivo e adicionar ao carrinho. São aceitos JPG, PNG e WebP estáticos, de até 6 MB e 25 megapixels. O servidor reprocessa a imagem para PNG sem metadados, com até 2400 px por lado. Os arquivos ficam privados em `customer-art/` dentro de `STORE_DATA_DIR`. Após o pedido, somente o comprador e a administração podem baixar o arquivo. Inclua esse diretório no backup da loja. No Render, habilite armazenamento persistente para receber arquivos em produção. Em sandbox, o upload pode ser testado em armazenamento temporário.

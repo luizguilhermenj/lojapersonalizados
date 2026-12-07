@@ -390,13 +390,14 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await dialog.getByLabel('Adicionar um rosto à arte').check();
         await dialog.getByLabel('Enviar imagem').setInputFiles(image);
         await dialog.locator('.art-dialog-overlay').waitFor();
-        await dialog.getByLabel('Posição horizontal').focus();
-        await page.keyboard.press('ArrowRight');
+        assert.equal(await dialog.locator('input[type=range]').count(), 0);
         await dialog.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
         await dialog.waitFor({ state: 'hidden' });
         const cart = await page.evaluate(async () => (await import('/js/app.js')).readCart());
         assert.deepEqual(cart.map(item => item.personalization.mode), ['own', 'face']);
-        assert.equal(cart[1].personalization.x, 51);
+        assert.equal(cart[1].personalization.x, 50);
+        assert.equal(cart[1].personalization.scale, 24);
+        assert.equal(cart[0].personalization.scale, 46);
         assert.ok(cart[1].variationId);
         assert.deepEqual(errors, []);
       } finally {

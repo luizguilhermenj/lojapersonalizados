@@ -1,5 +1,6 @@
 import { api, getSession } from '/js/app.js';
 
+const placement = mode => ({ x: 50, y: 50, scale: mode === 'own' ? 46 : 24 });
 const mugIds = new Set(['caneca-ceramica', 'caneca-chopp']);
 export const canCustomizeMug = product => mugIds.has(product?.id);
 
@@ -10,9 +11,6 @@ export function createArtworkEditor(dialog) {
     <fieldset class="stack compact" hidden>
       <legend>Imagem da personalização</legend>
       <label>Enviar imagem<input type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label>Posição horizontal<input name="x" type="range" min="0" max="100" value="50"></label>
-      <label>Posição vertical<input name="y" type="range" min="0" max="100" value="50"></label>
-      <label>Tamanho da imagem<input name="scale" type="range" min="10" max="100" value="24"></label>
       <a class="ghost-btn" href="/pages/login.html" target="_blank" rel="noopener" hidden>Entrar em outra aba para enviar</a>
     </fieldset>`;
   const stage = dialog.querySelector('.art-dialog-stage');
@@ -21,7 +19,6 @@ export function createArtworkEditor(dialog) {
   const face = container.querySelector('[name="face"]');
   const fields = container.querySelector('fieldset');
   const login = fields.querySelector('a');
-  const [x, y, scale] = fields.querySelectorAll('[type="range"]');
   const error = dialog.querySelector('#artPurchaseError');
   let mode = null;
   let objectUrl;
@@ -33,9 +30,10 @@ export function createArtworkEditor(dialog) {
     overlay.hidden = true;
   }
   function position() {
-    overlay.style.setProperty('--art-x', `${x.value}%`);
-    overlay.style.setProperty('--art-y', `${y.value}%`);
-    overlay.style.setProperty('--art-size', `${scale.value}%`);
+    const { x, y, scale } = placement(mode);
+    overlay.style.setProperty('--art-x', `${x}%`);
+    overlay.style.setProperty('--art-y', `${y}%`);
+    overlay.style.setProperty('--art-size', `${scale}%`);
   }
   function setMode(next) {
     mode = next;
@@ -44,8 +42,6 @@ export function createArtworkEditor(dialog) {
     fields.hidden = !mode;
     input.required = Boolean(mode);
     stage.dataset.personalization = mode || '';
-    x.value = y.value = '50';
-    scale.value = mode === 'own' ? '46' : '24';
     login.hidden = Boolean(getSession());
     position();
     error.hidden = true;
@@ -72,7 +68,6 @@ export function createArtworkEditor(dialog) {
     error.textContent = 'Não foi possível abrir esta imagem.';
     error.hidden = false;
   });
-  for (const control of [x, y, scale]) control.addEventListener('input', position);
   face.addEventListener('change', () => setMode(face.checked ? 'face' : null));
   dialog.addEventListener('close', () => setMode(null));
 
@@ -92,7 +87,7 @@ export function createArtworkEditor(dialog) {
       }
       const file = input.files[0];
       if (!file) throw new Error('Selecione uma imagem para personalizar sua caneca.');
-      const selection = { mode, x: x.valueAsNumber, y: y.valueAsNumber, scale: scale.valueAsNumber };
+      const selection = { mode, ...placement(mode) };
       const result = await api('/api/artwork', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
       if (!getSession()) throw new Error('Sua sessão terminou. Entre novamente para continuar.');
       return { ...selection, uploadId: result.id };
