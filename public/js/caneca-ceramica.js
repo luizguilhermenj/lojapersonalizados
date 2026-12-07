@@ -9,58 +9,73 @@ const selectedArtName = document.getElementById('selectedArtName');
 const selectedArtDescription = document.getElementById('selectedArtDescription');
 const selectedThemeEyebrow = document.getElementById('selectedThemeEyebrow');
 const totalArtsLabel = document.getElementById('totalArtsLabel');
-const mobileArtName = document.getElementById('mobileArtName');
-const customizerFeedback = document.getElementById('customizerFeedback');
-const mobilePurchase = document.querySelector('.mobile-purchase');
-const mobilePrice = mobilePurchase?.querySelector('small');
+const purchaseFeedback = document.getElementById('customizerFeedback');
 const purchaseButtons = [...document.querySelectorAll('[data-add-art]')];
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 let quantity = 1;
-const purchaseFeedback = [customizerFeedback];
-const quantityControls = [];
+let feedbackTimer;
 
-function purchaseMessage(message, success) {
-  for (const status of purchaseFeedback) {
-    status.className = `feedback ${success ? 'success' : 'error'}`;
-    status.textContent = message;
-  }
-}
+const artDialog = document.createElement('dialog');
+artDialog.className = 'card art-dialog';
+artDialog.setAttribute('aria-labelledby', 'artDialogTitle');
+artDialog.innerHTML = `
+  <div class="art-dialog-heading">
+    <h2 id="artDialogTitle"></h2>
+    <button class="ghost-btn" type="button" data-close-art aria-label="Fechar" autofocus>×</button>
+  </div>
+  <img class="art-dialog-image" alt="" width="800" height="800">
+  <form class="stack compact" id="artPurchaseForm">
+    <div class="product-quantity">
+      <button class="ghost-btn" type="button" aria-label="Diminuir quantidade">−</button>
+      <label>Quantidade<input type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required></label>
+      <button class="ghost-btn" type="button" aria-label="Aumentar quantidade">+</button>
+    </div>
+    <p id="artPurchaseTotal"></p>
+    <button class="primary-btn" type="submit">Adicionar ao carrinho</button>
+    <p id="artPurchaseError" class="feedback error" role="alert" hidden></p>
+  </form>`;
+document.body.append(artDialog);
+const purchaseForm = artDialog.querySelector('form');
+const quantityInput = purchaseForm.querySelector('input');
+const [decrease, increase] = purchaseForm.querySelectorAll('.product-quantity button');
+const dialogError = document.getElementById('artPurchaseError');
 
 function updateQuantity(value) {
   quantity = value;
   const valid = Number.isInteger(value) && value >= 1 && value <= 100;
-  for (const { input, decrease, increase } of quantityControls) {
-    input.value = Number.isNaN(value) ? '' : value;
-    decrease.disabled = !valid || value === 1;
-    increase.disabled = !valid || value === 100;
-  }
-  if (mobilePrice && baseProduct?.price != null) {
-    mobilePrice.textContent = valid ? `${money.format(baseProduct.price * value)} · ${value} un.` : money.format(baseProduct.price);
-  }
+  decrease.disabled = !valid || value === 1;
+  increase.disabled = !valid || value === 100;
+  document.getElementById('artPurchaseTotal').textContent = valid && baseProduct?.price != null
+    ? money.format(baseProduct.price * value) : '';
+  dialogError.hidden = true;
   document.dispatchEvent(new Event('artize:quantity-change'));
 }
 
-for (const purchase of purchaseButtons) {
-  const group = document.createElement('div');
-  group.className = 'product-quantity';
-  group.hidden = true;
-  group.innerHTML = `<button class="ghost-btn" type="button" aria-label="Diminuir quantidade">−</button>
-    <label>Quantidade<input type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required></label>
-    <button class="ghost-btn" type="button" aria-label="Aumentar quantidade">+</button>`;
-  const input = group.querySelector('input');
-  const [decrease, increase] = group.querySelectorAll('button');
-  decrease.addEventListener('click', () => updateQuantity(quantity - 1));
-  increase.addEventListener('click', () => updateQuantity(quantity + 1));
-  input.addEventListener('input', () => updateQuantity(input.valueAsNumber));
-  quantityControls.push({ input, decrease, increase, group, purchase });
-  purchase.before(group);
+function stepQuantity(step) {
+  quantityInput.value = quantity + step;
+  updateQuantity(quantityInput.valueAsNumber);
 }
-if (mobilePurchase) {
-  const status = document.createElement('div');
-  status.setAttribute('role', 'status');
-  status.className = 'feedback';
-  mobilePurchase.append(status);
-  purchaseFeedback.push(status);
+
+decrease.addEventListener('click', () => stepQuantity(-1));
+increase.addEventListener('click', () => stepQuantity(1));
+quantityInput.addEventListener('input', () => updateQuantity(quantityInput.valueAsNumber));
+artDialog.querySelector('[data-close-art]').addEventListener('click', () => artDialog.close());
+
+function showArtDialog(art, purchase) {
+  if (!art || (purchase && baseProduct?.price == null)) return;
+  const keepQuantity = selectedArt?.id === art.id && Number.isInteger(quantity) && quantity >= 1 && quantity <= 100;
+  selectedArt = art;
+  syncSelectedArt();
+  document.getElementById('artDialogTitle').textContent = artLabel(art);
+  const image = artDialog.querySelector('img');
+  image.src = previews[art.id]?.preview || art.image;
+  image.alt = `${baseProduct.name} com ${artLabel(art)}`;
+  purchaseForm.hidden = !purchase;
+  if (purchase || !keepQuantity) {
+    quantityInput.value = keepQuantity ? quantity : 1;
+    updateQuantity(quantityInput.valueAsNumber);
+  }
+  artDialog.showModal();
 }
 
 let baseProduct;
@@ -130,8 +145,7 @@ function syncSelectedArt() {
   document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = !selectedArt || baseProduct?.price == null);
   if (!selectedArt) {
     selectedMockup?.removeAttribute('src');
-    if (mobileArtName) mobileArtName.textContent = 'Nenhuma arte disponível';
-    if(activeCard){activeCard.classList.remove('active');activeCard.setAttribute('aria-pressed','false');activeCard.querySelector('.select-pill').textContent='Escolher arte';}
+    activeCard?.classList.remove('active');
     activeCard = null;
     if (selectedArtName) selectedArtName.textContent = 'Escolha outra coleção enquanto as novidades chegam';
     if (selectedArtDescription) selectedArtDescription.textContent = 'Coleção ainda indisponível nesta homologação.';
@@ -147,14 +161,10 @@ function syncSelectedArt() {
 
   if (selectedArtName) selectedArtName.textContent = artLabel(selectedArt);
   if (selectedArtDescription) selectedArtDescription.textContent = '';
-  if (mobileArtName) mobileArtName.textContent = artLabel(selectedArt);
-  document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = baseProduct.price == null);
   for (const card of new Set([activeCard,cards.get(selectedArt.id)])) {
     if(!card)continue;
     const active = card.dataset.artId === selectedArt.id;
     card.classList.toggle('active', active);
-    card.setAttribute('aria-pressed', String(active));
-    card.querySelector('.select-pill').textContent = active ? 'Selecionada' : 'Escolher arte';
   }
   activeCard=cards.get(selectedArt.id);
 }
@@ -226,17 +236,30 @@ function thumbnail(image) {
   return image;
 }
 function createCard(art) {
-  const card = document.createElement('button');
-  card.type = 'button';card.className = 'art-card';card.dataset.artId = art.id;card.setAttribute('aria-pressed','false');
+  const card = document.createElement('article');
+  card.className = 'art-card';
+  card.dataset.artId = art.id;
   const image = document.createElement('img');
   const preview = previews[art.id];
   image.src = preview?.small || thumbnail(art.image);
   if (preview) {image.srcset = `${preview.small} 200w, ${preview.medium} 400w`;image.sizes = '(min-width:1024px) 240px, (min-width:768px) 30vw, 44vw';}
   image.alt = '';image.width = image.height = 400;image.loading = 'lazy';image.decoding = 'async';
-  const pill = document.createElement('span');pill.className = 'select-pill';pill.ariaHidden = 'true';pill.textContent='Escolher arte';
-  card.append(image,pill);
-  card.setAttribute('aria-label', `Escolher ${artLabel(art)}`);
-  card.addEventListener('click', () => {selectedArt=art;syncSelectedArt();});
+  const actions = document.createElement('div');
+  actions.className = 'art-card-actions';
+  const previewButton = document.createElement('button');
+  Object.assign(previewButton, { type: 'button', className: 'ghost-btn', textContent: 'Ver prévia' });
+  previewButton.setAttribute('aria-label', `Ver prévia de ${artLabel(art)}`);
+  previewButton.addEventListener('click', () => showArtDialog(art, false));
+  actions.append(previewButton);
+  if (baseProduct.price != null) {
+    const cart = document.createElement('button');
+    Object.assign(cart, { type: 'button', className: 'primary-btn art-card-buy' });
+    cart.setAttribute('aria-label', `Adicionar ao carrinho: ${artLabel(art)}`);
+    cart.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+    cart.addEventListener('click', () => showArtDialog(art, true));
+    actions.append(cart);
+  }
+  card.append(image, actions);
   cards.set(art.id,card);return card;
 }
 function renderArts() {
@@ -257,7 +280,7 @@ function renderArts() {
   loadMore.textContent = `Mostrar mais artes (${visible.length} de ${filtered.length})`;
   syncSelectedArt();
 }
-loadMore.addEventListener('click', () => {const firstNew=visibleCount;visibleCount += pageSize;renderArts();const art=getFilteredArts()[firstNew];if(art)cards.get(art.id)?.focus({preventScroll:true});});
+loadMore.addEventListener('click', () => {const firstNew=visibleCount;visibleCount += pageSize;renderArts();const art=getFilteredArts()[firstNew];if(art)cards.get(art.id)?.querySelector('button').focus({preventScroll:true});});
 
 const shirtPage = document.body.hasAttribute('data-shirt-page');
 const clockPage = document.body.hasAttribute('data-clock-page');
@@ -354,20 +377,7 @@ async function loadGalleryProduct() {
   document.querySelector('h1').textContent = baseProduct.name;
   document.querySelector('.summary-price-row strong').textContent = price;
   if (customProductPage) document.querySelector('.summary-copy').textContent = baseProduct.description;
-  if (mobilePrice) mobilePrice.textContent = price;
-  for (const { group, purchase } of quantityControls) {
-    group.hidden = baseProduct.price == null;
-    purchase.hidden = baseProduct.price == null;
-  }
-  if (mobilePurchase) mobilePurchase.hidden = baseProduct.price == null;
-  if (baseProduct.price != null) {
-    const reviewLink = document.createElement('a');
-    reviewLink.className = 'ghost-btn gallery-purchase-link';
-    reviewLink.href = '#selectionBox';
-    reviewLink.textContent = 'Ver quantidade e carrinho';
-    document.querySelector('.customizer-section-head').append(reviewLink);
-  }
-  updateQuantity(quantity);
+  purchaseButtons.forEach(button => { button.hidden = baseProduct.price == null; });
   addPurchaseDetails(baseProduct);
 }
 
@@ -406,14 +416,11 @@ async function loadArtes() {
   }
 }
 
-function addSelectedArt(event) {
-  if (!selectedArt || baseProduct?.price == null) return;
-  const control = quantityControls.find(entry => entry.purchase === event.currentTarget);
-  if (!control.input.reportValidity()) return;
-
-  const cartKey = `${baseProduct.id}::${selectedArt.id}`;
+purchaseForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!selectedArt || !purchaseForm.reportValidity()) return;
   const added = addToCart({
-    cartKey,
+    cartKey: `${baseProduct.id}::${selectedArt.id}`,
     productId: baseProduct.id,
     name: `${baseProduct.name} • ${artLabel(selectedArt)}`,
     price: baseProduct.price,
@@ -423,11 +430,18 @@ function addSelectedArt(event) {
     variationId: selectedArt.id,
     baseName: baseProduct.name
   });
-
-  purchaseMessage(added ? `${quantity} ${quantity === 1 ? 'unidade adicionada' : 'unidades adicionadas'} ao carrinho.`
-    : 'Limite do carrinho atingido. Revise as quantidades.', added);
-}
-document.querySelectorAll('[data-add-art]').forEach(button => button.addEventListener('click',addSelectedArt));
+  if (!added) {
+    dialogError.textContent = 'Não foi possível adicionar. Confira o limite de 100 unidades e 50 itens diferentes no carrinho.';
+    dialogError.hidden = false;
+    return;
+  }
+  artDialog.close();
+  clearTimeout(feedbackTimer);
+  purchaseFeedback.className = 'feedback success art-purchase-notice';
+  purchaseFeedback.textContent = quantity === 1 ? '1 unidade adicionada ao carrinho.' : `${quantity} unidades adicionadas ao carrinho.`;
+  feedbackTimer = setTimeout(() => { purchaseFeedback.textContent = ''; }, 4500);
+});
+purchaseButtons.forEach(button => button.addEventListener('click', () => showArtDialog(selectedArt, true)));
 
 window.addEventListener('load', () => {
   if (window.location.hash === '#escolha-arte') {

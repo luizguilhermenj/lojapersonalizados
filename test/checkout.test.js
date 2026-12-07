@@ -273,24 +273,54 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
             assert.equal(await page.locator('button[data-add-art]:visible').count(), 0);
             continue;
           }
-          const purchase = page.locator('.mobile-purchase');
-          await purchase.getByRole('button', { name: 'Aumentar quantidade' }).click();
-          await purchase.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('3');
-          await purchase.getByRole('button', { name: 'Adicionar', exact: true }).click();
-          await purchase.getByRole('status').getByText('3 unidades adicionadas ao carrinho.').waitFor();
+          const art = page.locator('.art-card').first();
+          const original = page.url();
+          const view = art.getByRole('button', { name: /^Ver prévia de/ });
+          await view.click();
+          const dialog = page.getByRole('dialog');
+          await dialog.locator('img').waitFor();
+          const mockup = await dialog.locator('img').getAttribute('src');
+          assert.ok(mockup);
+          assert.equal(await dialog.getByLabel('Quantidade', { exact: true }).isVisible(), false);
+          await page.keyboard.press('Escape');
+          assert.equal(await view.evaluate(node => document.activeElement === node), true);
+          await art.getByRole('button', { name: /^Adicionar ao carrinho/ }).click();
+          assert.equal(await dialog.locator('img').getAttribute('src'), mockup);
+          await dialog.getByRole('button', { name: 'Aumentar quantidade' }).click();
+          await dialog.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('3');
+          await dialog.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
+          await page.locator('#customizerFeedback').getByText('3 unidades adicionadas ao carrinho.').waitFor();
+          assert.equal(page.url(), original);
         }
-        await page.goto(base + '/pages/carrinho.html');
-        const quantities = await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1')).map(item => item.quantity));
+        await page.goto(base + '/pages/home.html');
+        const floatingCart = page.locator('.floating-cart');
+        await floatingCart.waitFor();
+        assert.equal(await floatingCart.getAttribute('aria-label'), 'Carrinho, 24 itens');
+        await floatingCart.click();
+        await page.waitForURL('**/pages/carrinho.html');
+        const quantities = await page.evaluate(async () => (await import('/js/app.js')).readCart().map(item => item.quantity));
         assert.deepEqual(quantities, Array(8).fill(3));
 
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(base + '/pages/camiseta.html?categoria=natal');
-        const desktopQuantity = page.locator('.cta-row').getByRole('spinbutton', { name: 'Quantidade', exact: true });
-        await desktopQuantity.fill('4');
-        await page.locator('#addSelectedArtBtn').click();
-        await page.locator('#customizerFeedback').getByText('4 unidades adicionadas ao carrinho.').waitFor();
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))
-          .find(item => item.productId === 'camiseta').quantity), 7);
+        await page.locator('.art-card').nth(1).getByRole('button', { name: /^Adicionar ao carrinho/ }).click();
+        const dialog = page.getByRole('dialog');
+        const artId = await page.locator('.art-card').nth(1).getAttribute('data-art-id');
+        await dialog.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('4');
+        await dialog.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
+        assert.equal(await page.evaluate(async id => (await import('/js/app.js')).readCart()
+          .find(item => item.variationId === id).quantity, artId), 4);
+
+        const buyer = await request('/api/auth/login', {
+          body: { email: 'buyer@example.test', password: 'fixture-password' }
+        }).then(r => r.json());
+        await page.evaluate(async session => (await import('/js/app.js')).setSession(session), buyer);
+        await page.goto(base + '/pages/pedidos.html');
+        assert.equal(await floatingCart.getAttribute('aria-label'), 'Carrinho, 28 itens');
+        await page.evaluate(async session => (await import('/js/app.js')).setSession(session), admin);
+        assert.equal(await floatingCart.isVisible(), false);
+        await page.evaluate(async session => (await import('/js/app.js')).setSession(session), buyer);
+        assert.equal(await floatingCart.getAttribute('aria-label'), 'Carrinho, 28 itens');
       } finally {
         await browser.close();
       }
@@ -311,6 +341,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.getByRole('button', { name: 'Simular frete' }).click();
         await page.getByText('PAC · Correios ·', { exact: false }).waitFor();
         await page.locator('button[data-add-art]:visible').first().click();
+        await page.locator('#artPurchaseForm button[type="submit"]').click();
         await page.goto(base + '/pages/carrinho.html');
         await page.locator('.cart-item').waitFor();
         await page.locator('#cepInput').fill('68000000');
@@ -360,11 +391,11 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await fs.writeFile(paymentFile, JSON.stringify({ ...newPayment, status: 'pending' }));
         await page.goto(returnUrl);
         await page.getByText('Aguardando pagamento', { exact: true }).waitFor();
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity), 2);
+        assert.equal(await page.evaluate(async () => (await import('/js/app.js')).readCart()[0].quantity), 2);
         await fs.writeFile(paymentFile, JSON.stringify({ ...newPayment, date_last_updated: '2026-01-01T11:00:00Z' }));
         await page.getByRole('button', { name: 'Atualizar pagamento' }).click();
         await page.getByText('Pagamento aprovado', { exact: true }).waitFor();
-        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))), []);
+        assert.deepEqual(await page.evaluate(async () => (await import('/js/app.js')).readCart()), []);
         await request('/api/admin/notifications/new-sales/ack', { method: 'POST', token: admin.token });
         await page.evaluate(async currentAdmin => {
           const { setSession } = await import('/js/app.js');

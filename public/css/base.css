@@ -31,3 +31,20 @@ h2 {font-size:clamp(1.35rem,4vw,1.9rem)}
 
 .order-progress {display:flex;flex-wrap:wrap;gap:6px 20px;padding-inline-start:22px;font-size:.875rem}
 .order-progress [aria-current="step"] {font-weight:750;text-decoration:underline;text-underline-offset:4px}
+
+body.has-floating-cart {padding-bottom:calc(80px + env(safe-area-inset-bottom, 0px))}
+.floating-cart {
+  position:fixed;
+  z-index:51;
+  bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  right:max(16px, env(safe-area-inset-right, 0px));
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:54px;
+  padding:10px 15px;
+  border-radius:999px;
+  box-shadow:0 4px 16px rgb(0 0 0 / .2);
+}
+.floating-cart span {font-variant-numeric:tabular-nums}
+body.has-floating-cart .seasonal-effects-toggle {bottom:calc(82px + env(safe-area-inset-bottom, 0px))}

@@ -121,7 +121,7 @@ try {
   // Purchase modules stay functional with a dark published palette.
   const products=await(await fetch(base+'/api/products')).json();
   await page.evaluate(async p=>{const app=await import('/js/app.js');app.addToCart({productId:p.id,name:p.name,price:p.price,image:p.image,quantity:1});},products[0]);
-  await page.goto(base+'/pages/carrinho.html');await page.locator('.cart-item').waitFor();await page.locator('.increase').click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity),2);
+  await page.goto(base+'/pages/carrinho.html');await page.locator('.cart-item').waitFor();await page.locator('.increase').click();assert.equal(await page.evaluate(async()=>(await import('/js/app.js')).readCart()[0].quantity),2);
   await page.locator('#cepInput').fill('86010000');await page.locator('#quoteShippingBtn').click();await page.locator('.shipping-option').nth(2).waitFor();
   let checkout=false;await page.route('**/api/checkout/create-preference',route=>{checkout=true;return route.fulfill({status:503,json:{error:'Pagamento simulado indisponível.'}});});await page.locator('#checkoutBtn').click();await page.locator('#cartFeedback.error').waitFor();assert(checkout);
   for(const name of ['login','caneca-ceramica','pedidos','resultado']) {

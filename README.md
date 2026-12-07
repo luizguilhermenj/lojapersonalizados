@@ -22,6 +22,8 @@ Use uma conta de administrador configurada no ambiente. Credenciais devem perman
 
 A suíte local usa `npm test`. Para incluir o fluxo no Chromium, execute `ARTIZE_BROWSER_TEST=true node --test test/checkout.test.js`. O cenário simula o Mercado Pago e não envia cobranças.
 
+A galeria oferece prévia e compra por arte. A confirmação de quantidade ocorre no diálogo da própria página. O carrinho flutuante aparece quando há itens, e o armazenamento do navegador separa os carrinhos por conta. Ao entrar, os itens de visitante são incorporados ao carrinho da conta dentro dos limites por pedido.
+
 ## Aparência e Temas
 
 O painel administrativo permite pré-visualizar, ativar e restaurar Artize Padrão, Natal, Páscoa e Dia das Mães manualmente. Natal e Páscoa incluem efeitos leves que respeitam movimento reduzido. A ativação no Render usa a conexão `DATABASE_URL` já existente; a prévia temporária do Color Studio não exige nova configuração. Arquivos locais continuam exclusivos de desenvolvimento. Consulte [configuração, persistência e testes](docs/gerenciador-temas.md).

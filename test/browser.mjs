@@ -150,9 +150,9 @@ try {
  await page.evaluate(async p=>{const app=await import('/js/app.js');app.addToCart({productId:p.id,name:p.name,price:p.price,image:p.image,quantity:1});},product);
  await page.goto(base+'/pages/carrinho.html');
  await page.locator('.cart-item').waitFor();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity),1);
+ assert.equal(await page.evaluate(async()=>(await import('/js/app.js')).readCart()[0].quantity),1);
  await page.locator('.increase').click();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity),2);
+ assert.equal(await page.evaluate(async()=>(await import('/js/app.js')).readCart()[0].quantity),2);
  await page.locator('#cepInput').fill('86010000');await page.locator('#quoteShippingBtn').click();
  await page.locator('.shipping-option').first().waitFor();
  assert.equal(await page.locator('.shipping-option').count(),1);

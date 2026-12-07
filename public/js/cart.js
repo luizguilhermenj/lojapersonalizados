@@ -1,4 +1,4 @@
-import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays } from '/js/app.js';
+import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays, isCartStorageEvent } from '/js/app.js';
 
 const cartItems = document.getElementById('cartItems');
 const couponForm = document.getElementById('couponForm');
@@ -121,7 +121,12 @@ cep.addEventListener('input', () => {
   showMessage('');
 });
 window.addEventListener('storage', event => {
-  if (event.key !== 'artize_cart_v1') return;
+  if (!isCartStorageEvent(event)) return;
+  invalidateQuote();
+  renderCart();
+});
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
   invalidateQuote();
   renderCart();
 });
