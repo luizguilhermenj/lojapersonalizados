@@ -7,16 +7,54 @@ import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
+import { PGlite } from '@electric-sql/pglite';
 
-test('checkout reconcilia frete, preferência e pagamento sem contato externo', async t => {
+test('checkout local reconcilia frete, preferência e pagamento sem contato externo', t => testCheckout(t, 'local'));
+test('checkout Neon preserva o pedido, as configurações e as artes após reiniciar', t => testCheckout(t, 'neon'));
+
+async function testCheckout(t, backend) {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'artize-payment-'));
   let child;
+  let database;
+  let databaseServer;
+  let databaseEndpoint;
+  if (backend === 'neon') {
+    database = new PGlite();
+    const encodeRow = row => row.map(value => value == null ? null : typeof value === 'object'
+      ? JSON.stringify(value) : String(value));
+    databaseServer = createHttpServer(async (req, res) => {
+      try {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks));
+        const query = async (connection, { query, params }) => {
+          const result = await connection.query(query, params, { rowMode: 'array' });
+          return { ...result, rows: result.rows.map(encodeRow), rowCount: result.rows.length };
+        };
+        const result = payload.queries
+          ? { results: await database.transaction(async tx => {
+            const results = [];
+            for (const statement of payload.queries) results.push(await query(tx, statement));
+            return results;
+          }) }
+          : await query(database, payload);
+        res.end(JSON.stringify(result));
+      } catch (error) {
+        res.writeHead(400).end(JSON.stringify({ message: error.message }));
+      }
+    }).listen(0, '127.0.0.1');
+    await once(databaseServer, 'listening');
+    databaseEndpoint = `http://127.0.0.1:${databaseServer.address().port}`;
+  }
   t.after(async () => {
     if (child && child.exitCode === null && child.signalCode === null) {
       const ended = once(child, 'exit');
       child.kill();
       await ended;
     }
+    if (databaseServer) await new Promise(resolve => databaseServer.close(resolve));
+    if (database) await database.close();
     await fs.rm(directory, { recursive: true, force: true });
   });
 
@@ -38,8 +76,10 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const requestsFile = path.join(directory, 'preferences.jsonl');
   await fs.writeFile(mock, `
     import fs from 'node:fs';
+    const realFetch = globalThis.fetch;
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
+      if (url.hostname.endsWith('.neon.tech')) return realFetch(${JSON.stringify(databaseEndpoint)}, options);
       if (url.hostname === 'apihom.correios.com.br') {
         const body = JSON.parse(options.body);
         if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
@@ -62,12 +102,31 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
       const payment = JSON.parse(fs.readFileSync(${JSON.stringify(paymentFile)}, 'utf8'));
       return Response.json(url.pathname.endsWith('/search') ? { results: [payment] } : payment);
     };`);
+  const databaseUrl = backend === 'neon' ? 'postgresql://fixture:fixture@test.neon.tech/fixture' : '';
+  if (database) {
+    const importData = () => new Promise((resolve, reject) => {
+      const migration = spawn(process.execPath, ['--import', mock, 'scripts/migrate-store-to-neon.mjs', directory, '--empty'], {
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+        stdio: ['ignore', 'ignore', 'pipe']
+      });
+      let error = '';
+      migration.stderr.on('data', chunk => { error += chunk; });
+      migration.once('error', reject);
+      migration.once('exit', code => code === 0 ? resolve() : reject(new Error(error)));
+    });
+    await fs.writeFile(path.join(directory, 'production-days.json'), '{"squeeze-termico-bambu":11}');
+    await importData();
+    await fs.writeFile(path.join(directory, 'production-days.json'), '{"squeeze-termico-bambu":12}');
+    await importData();
+    const { rows } = await database.query("SELECT payload FROM artize_store_data WHERE name = 'production'");
+    assert.equal(rows[0].payload['squeeze-termico-bambu'], 11);
+  }
   const secret = 'sandbox-fixture-secret';
   async function startServer() {
     child = spawn(process.execPath, ['--import', mock, 'server.js'], {
       env: {
-        ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: '',
-        STORE_DATA_DIR: path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
+        ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: databaseUrl, STORE_DATA_BACKEND: backend,
+        STORE_DATA_DIR: database ? '' : path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
         STORE_ADMIN_PASSWORD: 'fixture-admin-password', STORE_PRODUCTION_DAYS: '3', MP_ACCESS_TOKEN: 'provider-fixture',
         MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
         CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
@@ -239,7 +298,9 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const shipped = await request(orderUrl, { token }).then(r => r.json());
   assert.equal(shipped.orderStatus, 'enviado');
   assert.equal(shipped.trackingCode, 'AA123456789BR');
-  const storedOrders = JSON.parse(await fs.readFile(path.join(directory, 'store', 'orders.json'), 'utf8'));
+  const storedOrders = database
+    ? (await database.query("SELECT payload FROM artize_store_data WHERE name = 'orders'")).rows[0].payload
+    : JSON.parse(await fs.readFile(path.join(directory, 'store', 'orders.json'), 'utf8'));
   assert.equal(storedOrders.find(order => order.id === checkout.orderId).trackingCode, 'AA123456789BR');
   await fs.writeFile(paymentFile, JSON.stringify({ ...payment, status: 'pending', date_last_updated: '2026-01-01T09:00:00Z' }));
   assert.equal((await sync()).order.paymentStatus, 'approved');
@@ -279,7 +340,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const download = `/api/orders/${personalId}/artwork/${ownArtwork}`;
   assert.equal((await request(download)).status, 401);
   assert.equal((await request(download, { token: otherSession.token })).status, 404);
-  const file = await request(download, { token: admin.token });
+  const file = await request(download, { token: another });
   assert.equal(file.status, 200);
   assert.match(file.headers.get('content-disposition'), /attachment/);
   assert.equal((await sharp(Buffer.from(await file.arrayBuffer())).metadata()).format, 'png');
@@ -515,5 +576,13 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const storedCommerce = await request(commerce, { token: admin.token }).then(r => r.json());
   assert.equal(storedCommerce.products.find(item => item.id === 'squeeze-termico-bambu').price, 60);
   assert.equal(storedCommerce.coupons.find(item => item.code === 'ARTIZE10').active, true);
+  assert.equal((await request(download, { token: another })).status, 200);
+  await fs.writeFile(paymentFile, JSON.stringify({
+    ...payment, external_reference: personalId, transaction_amount: personalOrder.total
+  }));
+  const notificationsAfterRestart = await Promise.all([sendWebhook(), sendWebhook()]);
+  assert.deepEqual(notificationsAfterRestart.map(response => response.status), [200, 200]);
+  const confirmedAfterRestart = await request(`/api/orders/${personalId}`, { token: another }).then(response => response.json());
+  assert.equal(confirmedAfterRestart.paymentStatus, 'approved');
 
-});
+}

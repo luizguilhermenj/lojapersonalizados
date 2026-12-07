@@ -1,3 +1,4 @@
+import { createNeonStoreData } from './lib/neon-store-data.js';
 import { artworkFile, mugPersonalization, parsePersonalization, sanitizeArtwork, storeArtwork } from './lib/personalized-art.js';
 import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
 import { createOrderConfirmation } from './lib/order-confirmation.js';
@@ -34,6 +35,14 @@ const DATA_DIR = path.join(__dirname, 'data');
 const STORE_DIR = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : DATA_DIR;
 const MP_WEBHOOK_SECRET = process.env.MP_WEBHOOK_SECRET || '';
 const MP_SANDBOX = process.env.MP_SANDBOX === 'true';
+const storeBackend = process.env.STORE_DATA_BACKEND?.trim() || 'local';
+if (!['local', 'neon'].includes(storeBackend)) throw new Error('STORE_DATA_BACKEND deve ser local ou neon.');
+if (storeBackend === 'neon' && !process.env.DATABASE_URL?.trim()) {
+  throw new Error('Configure DATABASE_URL para usar o Neon como armazenamento da loja.');
+}
+const neonData = storeBackend === 'neon' ? createNeonStoreData(process.env.DATABASE_URL.trim()) : null;
+const durableStore = Boolean(neonData || process.env.STORE_DATA_DIR);
+const route = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 const ARTWORK_DIR = path.join(STORE_DIR, 'customer-art');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FILES = {
@@ -89,17 +98,27 @@ function writeJson(file, data) {
     fs.rmSync(temporary, { force: true });
   }
 }
-function productionOverrides() {
-  try { return readJson(FILES.production); }
-  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+const defaults = { users: [], orders: [], sessions: [], production: {}, commerce: { prices: {}, coupons: {} } };
+function readLocal(key) {
+  try { return readJson(FILES[key]); }
+  catch (error) {
+    if (error.code === 'ENOENT') return structuredClone(defaults[key]);
+    throw error;
+  }
 }
-function commerceSettings() {
-  try { return readJson(FILES.commerce); }
-  catch (error) { if (error.code === 'ENOENT') return { prices: {}, coupons: {} }; throw error; }
+const readData = key => neonData ? neonData.read(key) : readLocal(key);
+async function mutateData(key, change) {
+  if (neonData) return neonData.mutate(key, change);
+  const data = readLocal(key);
+  const before = JSON.stringify(data);
+  const result = change(data);
+  if (before !== JSON.stringify(data)) writeJson(FILES[key], data);
+  return result;
 }
-function products() {
-  const overrides = productionOverrides();
-  const { prices } = commerceSettings();
+const productionOverrides = () => readData('production');
+const commerceSettings = () => readData('commerce');
+async function products() {
+  const [overrides, { prices }] = await Promise.all([productionOverrides(), commerceSettings()]);
   return readJson(FILES.products).map(product => ({
     ...product, price: Object.hasOwn(prices, product.id) ? prices[product.id] / 100 : product.price,
     productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
@@ -109,12 +128,9 @@ function cartProductionDays(cart) {
   const deadlines = cart.map(({ product }) => product.productionDays);
   return deadlines.some(days => days == null) ? null : Math.max(...deadlines);
 }
-function users() { return readJson(FILES.users); }
-function orders() { return readJson(FILES.orders); }
-function sessions() { return readJson(FILES.sessions); }
-function saveUsers(data) { writeJson(FILES.users, data); }
-function saveOrders(data) { writeJson(FILES.orders, data); }
-function saveSessions(data) { writeJson(FILES.sessions, data); }
+const users = () => readData('users');
+const orders = () => readData('orders');
+const sessions = () => readData('sessions');
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const derived = crypto.scryptSync(password, salt, 64).toString('base64');
@@ -140,50 +156,29 @@ function safeUser(user) {
 const SESSION_DURATION = 7 * 86400000;
 const activeSession = session => Date.now() - Date.parse(session.createdAt) < SESSION_DURATION;
 
-function createSession(userId) {
+async function createSession(userId) {
   const token = crypto.randomUUID();
-  const all = sessions().filter(activeSession);
-  all.push({ token, userId, createdAt: new Date().toISOString() });
-  saveSessions(all);
+  await mutateData('sessions', all => {
+    all.splice(0, all.length, ...all.filter(activeSession));
+    all.push({ token, userId, createdAt: new Date().toISOString() });
+  });
   return token;
 }
-function auth(req, res, next) {
+const auth = route(async (req, res, next) => {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Não autenticado.' });
-  const session = sessions().find(item => item.token === token && activeSession(item));
+  const session = (await sessions()).find(item => item.token === token && activeSession(item));
   if (!session) return res.status(401).json({ error: 'Sessão inválida.' });
-  const user = users().find(item => item.id === session.userId);
+  const user = (await users()).find(item => item.id === session.userId);
   if (!user || (user.role === 'admin' && legacyAdminHash && user.passwordHash === legacyAdminHash)) return res.status(401).json({ error: 'Usuário não encontrado.' });
   req.user = user;
   req.token = token;
   next();
-}
+});
 function adminOnly(req, res, next) {
   if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Acesso restrito ao administrador.' });
   next();
-}
-function ensureAdminTrackingFields() {
-  const allUsers = users();
-  let changedUsers = false;
-  for (const user of allUsers) {
-    if (user.role === 'admin' && !('lastAdminSeenAt' in user)) {
-      user.lastAdminSeenAt = null;
-      changedUsers = true;
-    }
-  }
-  if (changedUsers) saveUsers(allUsers);
-
-  const allOrders = orders();
-  let changedOrders = false;
-  for (const order of allOrders) {
-    const normalized = normalizeAdminOrder(order);
-    if (JSON.stringify(normalized) !== JSON.stringify(order)) {
-      Object.assign(order, normalized);
-      changedOrders = true;
-    }
-  }
-  if (changedOrders) saveOrders(allOrders);
 }
 function normalizeOrderStatus(status, fallback = 'aguardando_processamento') {
   const clean = String(status || '').trim();
@@ -226,11 +221,11 @@ function cepToRegion(cepRaw) {
   return { cep, region, state };
 }
 class CheckoutError extends Error {}
-function validateCart(items) {
+async function validateCart(items) {
   if (!Array.isArray(items) || !items.length || items.length > 50) {
     throw new CheckoutError('O carrinho deve ter entre 1 e 50 linhas de produtos.');
   }
-  const catalog = new Map(products().map(product => [product.id, product]));
+  const catalog = new Map((await products()).map(product => [product.id, product]));
   let quantity = 0;
   return items.map(item => {
     const product = catalog.get(item?.productId);
@@ -279,10 +274,10 @@ async function shippingQuote(cep, items) {
     return { ...quote, notice: 'A consulta aos Correios está indisponível. Tente novamente ou selecione retirada na loja.' };
   }
 }
-function calculateDiscount(rawCode, cart, subtotal) {
+async function calculateDiscount(rawCode, cart, subtotal) {
   if (rawCode == null || rawCode === '') return null;
   const code = couponCode(rawCode);
-  const { coupons } = commerceSettings();
+  const { coupons } = await commerceSettings();
   if (!validCouponCode(code) || !Object.hasOwn(coupons, code) || !coupons[code].active) {
     throw new CheckoutError('Cupom inválido ou inativo.');
   }
@@ -423,11 +418,12 @@ function matchesPayment(order, payment) {
 }
 
 function updateOrder(id, change) {
-  const all = orders();
-  const order = all.find(item => item.id === id);
-  if (!order) return null;
-  if (change(order)) saveOrders(all);
-  return order;
+  return mutateData('orders', all => {
+    const order = all.find(item => item.id === id);
+    if (!order) return null;
+    change(order);
+    return order;
+  });
 }
 
 function reconcilePayment(order, payment) {
@@ -444,7 +440,7 @@ function reconcilePayment(order, payment) {
   order.paymentUpdatedAt = new Date(timestamp).toISOString();
   order.updatedAt = new Date().toISOString();
   if (!wasApproved && payment.status === 'approved') order.paidAt ||= order.updatedAt;
-  if (sendOrderConfirmation && process.env.STORE_DATA_DIR && order.sandbox === false && payment.status === 'approved') {
+  if (sendOrderConfirmation && durableStore && order.sandbox === false && payment.status === 'approved') {
     order.confirmationEmail ??= { attempts: 0, nextAt: Date.now() };
   }
   Object.assign(order, normalizeAdminOrder(order));
@@ -456,17 +452,17 @@ async function deliverQueuedConfirmation() {
   if (sendingConfirmation) return;
   sendingConfirmation = true;
   try {
-    const order = orders().find(order => order.paymentStatus === 'approved' && order.confirmationEmail
+    const order = (await orders()).find(order => order.paymentStatus === 'approved' && order.confirmationEmail
       && !order.confirmationEmail.sentAt && order.confirmationEmail.attempts < 8 && order.confirmationEmail.nextAt <= Date.now());
     if (!order) return;
     try {
       await sendOrderConfirmation(order);
-      updateOrder(order.id, current => {
+      await updateOrder(order.id, current => {
         current.confirmationEmail.sentAt = new Date().toISOString();
         return true;
       });
     } catch {
-      updateOrder(order.id, current => {
+      await updateOrder(order.id, current => {
         const entry = current.confirmationEmail;
         entry.attempts++;
         entry.nextAt = Date.now() + 60000 * 2 ** (entry.attempts - 1);
@@ -500,25 +496,26 @@ async function syncOrderPayment(order, explicitPaymentId) {
     payment = matching.find(item => String(item.id) === String(order.paymentId) && ['approved','refunded','charged_back','in_mediation'].includes(order.paymentStatus))
       || matching.find(item => item.status === 'approved') || matching[0];
   }
-  return updateOrder(order.id, current => reconcilePayment(current, payment)) || order;
+  return (await updateOrder(order.id, current => reconcilePayment(current, payment))) || order;
 }
-function getUnseenSalesForAdmin(adminUser) {
+async function getUnseenSalesForAdmin(adminUser) {
   const lastSeenAt = adminUser?.lastAdminSeenAt ? new Date(adminUser.lastAdminSeenAt).getTime() : 0;
-  return orders()
+  return (await orders())
     .filter(order => order.paymentStatus === 'approved' && order.paymentUpdatedAt)
     .filter(order => new Date(order.paidAt || order.createdAt || 0).getTime() > lastSeenAt)
     .sort((a, b) => new Date(b.paidAt || b.createdAt || 0).getTime() - new Date(a.paidAt || a.createdAt || 0).getTime());
 }
 
-fs.mkdirSync(STORE_DIR, { recursive: true, mode: 0o700 });
-const storeRelativeToPublic = path.relative(fs.realpathSync(PUBLIC_DIR), fs.realpathSync(STORE_DIR));
-if (!storeRelativeToPublic || (!storeRelativeToPublic.startsWith(`..${path.sep}`) && storeRelativeToPublic !== '..' && !path.isAbsolute(storeRelativeToPublic))) {
-  throw new Error('STORE_DATA_DIR deve ficar fora do diretório público.');
+if (!neonData) {
+  fs.mkdirSync(STORE_DIR, { recursive: true, mode: 0o700 });
+  const relative = path.relative(fs.realpathSync(PUBLIC_DIR), fs.realpathSync(STORE_DIR));
+  if (!relative || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))) {
+    throw new Error('STORE_DATA_DIR deve ficar fora do diretório público.');
+  }
 }
-for (const file of [FILES.users, FILES.orders, FILES.sessions]) {
-  if (!fs.existsSync(file)) writeJson(file, []);
-}
-const legacyAdminHash = users().find(user => user.role === 'admin'
+if (neonData) await Promise.all(Object.keys(defaults).map(readData));
+
+const legacyAdminHash = (await users()).find(user => user.role === 'admin'
   && user.email?.toLowerCase() === 'admin@artize.com.br'
   && verifyPassword('123456', user.passwordHash))?.passwordHash;
 const adminEmail = process.env.STORE_ADMIN_EMAIL?.trim().toLowerCase();
@@ -527,34 +524,36 @@ if (adminEmail || adminPassword) {
   if (!adminEmail || !adminPassword || adminPassword.length < 12 || adminPassword.length > 128) {
     throw new Error('Configure STORE_ADMIN_EMAIL e STORE_ADMIN_PASSWORD com senha de 12 a 128 caracteres.');
   }
-  const all = users();
-  const admin = all.find(user => user.email.toLowerCase() === adminEmail);
-  if (admin && admin.role !== 'admin') throw new Error('O e-mail de administração já está cadastrado como cliente.');
-  if (!admin) {
-    all.push({ id: crypto.randomUUID(), name: 'Administração', email: adminEmail, role: 'admin', passwordHash: hashPassword(adminPassword) });
-    saveUsers(all);
-  } else if (!verifyPassword(adminPassword, admin.passwordHash)) {
-    admin.passwordHash = hashPassword(adminPassword);
-    saveUsers(all);
-    saveSessions(sessions().filter(session => session.userId !== admin.id));
-  }
+  const rotatedAdminId = await mutateData('users', all => {
+    const admin = all.find(user => user.email.toLowerCase() === adminEmail);
+    if (admin && admin.role !== 'admin') throw new Error('O e-mail de administração já está cadastrado como cliente.');
+    if (!admin) {
+      all.push({ id: crypto.randomUUID(), name: 'Administração', email: adminEmail, role: 'admin', passwordHash: hashPassword(adminPassword) });
+    } else if (!verifyPassword(adminPassword, admin.passwordHash)) {
+      admin.passwordHash = hashPassword(adminPassword);
+      return admin.id;
+    }
+  });
+  if (rotatedAdminId) await mutateData('sessions', all => {
+    all.splice(0, all.length, ...all.filter(session => session.userId !== rotatedAdminId));
+  });
 }
-ensureAdminTrackingFields();
 
 const themeStore = createThemeStore({ localDir: path.join(DATA_DIR, 'appearance') });
 app.use('/api', themeRoutes({ store: themeStore, auth, adminOnly }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean(MP_ACCESS_TOKEN), release: process.env.RENDER_GIT_COMMIT || null,
+  storeData: { backend: storeBackend, durable: durableStore },
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
 const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
 
-app.get('/api/products', (req, res) => {
+app.get('/api/products', route(async (req, res) => {
   const number = WHATSAPP_STORE_NUMBER.replace(/\D/g, '');
-  const catalog = products().map(product => product.price == null && number ? {
+  const catalog = (await products()).map(product => product.price == null && number ? {
     ...product, quoteUrl: `https://wa.me/${number}?text=${encodeURIComponent(`Olá! Gostaria de consultar o preço de ${product.name}.`)}`
   } : product);
   res.set('Cache-Control', 'public, max-age=60').json(catalog);
-});
+}));
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
 const artCatalog = durableArts ? createDurableCatalog({
@@ -628,7 +627,7 @@ const limitCheckout = rateLimit(12, 60000, req => req.user.id);
 const limitPaymentSync = rateLimit(15, 60000, req => req.user.id);
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 
-app.post('/api/auth/register', limitAuth, (req, res) => {
+app.post('/api/auth/register', limitAuth, route(async (req, res) => {
   const { name, email, password } = req.body || {};
   const cleanName = typeof name === 'string' ? name.trim() : '';
   const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -637,35 +636,39 @@ app.post('/api/auth/register', limitAuth, (req, res) => {
     || password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: 'Informe nome, e-mail válido e senha de 8 a 128 caracteres.' });
   }
-  const allUsers = users();
-  if (allUsers.some(user => user.email.toLowerCase() === cleanEmail)) return res.status(409).json({ error: 'Este e-mail já está cadastrado.' });
   const user = {
     id: crypto.randomUUID(), name: cleanName, email: cleanEmail, passwordHash: hashPassword(password),
     role: 'customer', createdAt: new Date().toISOString()
   };
-  allUsers.push(user);
-  saveUsers(allUsers);
-  res.status(201).json({ token: createSession(user.id), user: safeUser(user) });
-});
-app.post('/api/auth/login', limitAuth, (req, res) => {
+  const registered = await mutateData('users', all => {
+    if (all.some(entry => entry.email.toLowerCase() === cleanEmail)) return false;
+    all.push(user);
+    return true;
+  });
+  if (!registered) return res.status(409).json({ error: 'Este e-mail já está cadastrado.' });
+  res.status(201).json({ token: await createSession(user.id), user: safeUser(user) });
+}));
+app.post('/api/auth/login', limitAuth, route(async (req, res) => {
   const { email, password } = req.body || {};
   const user = typeof email === 'string' && email.length <= 254
-    ? users().find(item => item.email.toLowerCase() === email.trim().toLowerCase()) : null;
+    ? (await users()).find(item => item.email.toLowerCase() === email.trim().toLowerCase()) : null;
   if (!user || typeof password !== 'string' || password.length > 128
     || (user.role === 'admin' && legacyAdminHash && user.passwordHash === legacyAdminHash) || !verifyPassword(password, user.passwordHash)) {
     return res.status(401).json({ error: 'Credenciais inválidas.' });
   }
-  res.json({ token: createSession(user.id), user: safeUser(user) });
-});
-app.post('/api/auth/logout', auth, (req, res) => {
-  saveSessions(sessions().filter(session => session.token !== req.token && activeSession(session)));
+  res.json({ token: await createSession(user.id), user: safeUser(user) });
+}));
+app.post('/api/auth/logout', auth, route(async (req, res) => {
+  await mutateData('sessions', all => {
+    all.splice(0, all.length, ...all.filter(session => session.token !== req.token && activeSession(session)));
+  });
   res.sendStatus(204);
-});
+}));
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
 const limitArtwork = rateLimit(12, 600000, req => req.user.id);
 let processingArtwork = 0;
-app.post('/api/artwork', auth, limitArtwork, express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '6mb' }), async (req, res, next) => {
-  if ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && !process.env.STORE_DATA_DIR) {
+app.post('/api/artwork', auth, limitArtwork, express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '6mb' }), route(async (req, res, next) => {
+  if ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && !durableStore) {
     return res.status(503).json({ error: 'O armazenamento de artes está indisponível.' });
   }
   if (processingArtwork >= 4) return res.status(429).json({ error: 'Muitos arquivos em processamento. Tente novamente.' });
@@ -675,29 +678,37 @@ app.post('/api/artwork', auth, limitArtwork, express.raw({ type: ['image/png', '
     const sanitized = await sanitizeArtwork(req.body, type);
     if (!sanitized) return res.status(400).json({ error: 'Envie uma imagem PNG, JPEG ou WebP válida, de até 6 MB e 25 megapixels.' });
     const id = crypto.randomUUID();
-    await storeArtwork(artworkFile(ARTWORK_DIR, req.user.id, id), sanitized);
+    const file = artworkFile(ARTWORK_DIR, req.user.id, id);
+    if (neonData) await neonData.saveArtwork(artworkKey(file), sanitized);
+    else await storeArtwork(file, sanitized);
     res.status(201).json({ id });
   } catch (error) {
     next(error);
   } finally {
     processingArtwork--;
   }
-});
-app.get('/api/orders/:id/artwork/:artworkId', auth, (req, res) => {
-  const order = orders().find(entry => entry.id === req.params.id
+}));
+const artworkKey = file => ({ owner: path.basename(path.dirname(file)), name: path.basename(file) });
+app.get('/api/orders/:id/artwork/:artworkId', auth, route(async (req, res) => {
+  const order = (await orders()).find(entry => entry.id === req.params.id
     && (entry.customer.id === req.user.id || req.user.role === 'admin'));
   const id = req.params.artworkId.toLowerCase();
   const artwork = order?.items.find(item => item.personalization?.uploadId === id);
   const file = artwork && artworkFile(ARTWORK_DIR, order.customer.id, id);
+  if (file && neonData) {
+    const bytes = await neonData.readArtwork(artworkKey(file));
+    if (!bytes) return res.status(404).json({ error: 'Arquivo não encontrado.' });
+    return res.attachment('arte-personalizada.png').set('Cache-Control', 'private, no-store').send(bytes);
+  }
   if (!file || !fs.existsSync(file)) return res.status(404).json({ error: 'Arquivo não encontrado.' });
   res.download(file, 'arte-personalizada.png');
-});
-app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
+}));
+app.post('/api/shipping/quote', limitQuotes, route(async (req, res, next) => {
   try {
     const { cep, items, coupon } = req.body || {};
-    const cart = validateCart(items);
+    const cart = await validateCart(items);
     const subtotalCents = productSubtotal(cart);
-    const promotion = calculateDiscount(coupon, cart, subtotalCents);
+    const promotion = await calculateDiscount(coupon, cart, subtotalCents);
     const subtotal = subtotalCents / 100;
     const quote = await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
@@ -709,7 +720,7 @@ app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
     if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
   }
-});
+}));
 
 const activeCheckouts = new Map();
 function buildPreference(order) {
@@ -755,7 +766,7 @@ async function createPreference(order) {
   const checkout = { initPoint: checkoutLink(response.init_point), sandboxInitPoint: checkoutLink(response.sandbox_init_point) };
   const checkoutUrl = order.sandbox ? checkout.sandboxInitPoint : checkout.initPoint;
   if (!checkoutUrl) throw new Error('URL de checkout indisponível.');
-  updateOrder(order.id, current => {
+  await updateOrder(order.id, current => {
     current.checkout = { ...checkout, collectorId: validPaymentId(response.collector_id) ? String(response.collector_id) : null };
     return true;
   });
@@ -765,7 +776,8 @@ async function createPreference(order) {
 async function resolveOrderItems(cart, ownerId) {
   const artLists = new Map();
   return Promise.all(cart.map(async ({ product, quantity, variationId, personalization }) => {
-    if (personalization && !fs.existsSync(artworkFile(ARTWORK_DIR, ownerId, personalization.uploadId))) {
+    const file = personalization && artworkFile(ARTWORK_DIR, ownerId, personalization.uploadId);
+    if (file && !(neonData ? await neonData.hasArtwork(artworkKey(file)) : fs.existsSync(file))) {
       throw new CheckoutError('Arquivo da personalização indisponível. Envie a imagem novamente na página da caneca.');
     }
     const needsArt = personalization?.mode !== 'own' && (variationId || ['caneca-ceramica', 'camiseta', 'relogio-azulejo'].includes(product.id)
@@ -786,12 +798,12 @@ async function resolveOrderItems(cart, ownerId) {
   }));
 }
 
-app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res) => {
+app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (req, res) => {
   try {
     const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal, quotedProductionDays, coupon } = req.body || {};
     const key = req.get('Idempotency-Key');
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
-    const cart = validateCart(items);
+    const cart = await validateCart(items);
     const productionDays = cartProductionDays(cart);
     if (quotedProductionDays !== undefined && quotedProductionDays !== productionDays) {
       return res.status(409).json({ code: 'quote_changed', error: 'O prazo de confecção mudou. Recalcule o frete para revisar seu pedido.' });
@@ -813,14 +825,14 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
       || Object.values(delivery).some(value => value.length > 120))) {
       throw new CheckoutError('Preencha rua, número, bairro e cidade para entrega.');
     }
-    if (!MP_ACCESS_TOKEN || ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && (!process.env.STORE_DATA_DIR || !MP_WEBHOOK_SECRET || !BASE_URL.startsWith('https://')))) {
+    if (!MP_ACCESS_TOKEN || ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && (!durableStore || !MP_WEBHOOK_SECRET || !BASE_URL.startsWith('https://')))) {
       return res.status(503).json({ error: 'Pagamento indisponível no momento.' });
     }
 
     const subtotal = productSubtotal(cart);
     let promotion;
     try {
-      promotion = calculateDiscount(coupon, cart, subtotal);
+      promotion = await calculateDiscount(coupon, cart, subtotal);
     } catch (error) {
       if (!(error instanceof CheckoutError)) throw error;
       return res.status(409).json({ code: 'quote_changed', error: error.message });
@@ -834,14 +846,14 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
       cart.map(item => [item.product.id, item.quantity, item.variationId || null, ...(item.personalization ? [item.personalization] : [])]),
       shippingId, selected.id === 'pickup' ? null : quote.cep, delivery, ...(promotion ? [promotion.code] : [])
     ])).digest('hex');
-    let order = orders().find(item => item.customer.id === req.user.id && item.checkoutKey === key);
+    let order = (await orders()).find(item => item.customer.id === req.user.id && item.checkoutKey === key);
     if (!order) {
       const orderItems = await resolveOrderItems(cart, req.user.id);
-      const all = orders();
-      order = all.find(item => item.customer.id === req.user.id && item.checkoutKey === key);
-      if (!order) {
+      order = await mutateData('orders', all => {
+        const existing = all.find(item => item.customer.id === req.user.id && item.checkoutKey === key);
+        if (existing) return existing;
         const now = new Date().toISOString();
-        order = normalizeAdminOrder({
+        const created = normalizeAdminOrder({
           id: crypto.randomUUID(), checkoutKey: key, checkoutFingerprint: fingerprint, sandbox: MP_SANDBOX,
           customer: { id: req.user.id, name: req.user.name, email: req.user.email },
           items: orderItems, subtotal: subtotal / 100, discount: discount / 100, total: expectedTotal / 100,
@@ -849,9 +861,9 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
           shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
           paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, productionDays, createdAt: now, updatedAt: now
         });
-        all.unshift(order);
-        saveOrders(all);
-      }
+        all.unshift(created);
+        return created;
+      });
     }
     if (order.checkoutFingerprint !== fingerprint) return res.status(409).json({ error: 'O carrinho mudou. Recalcule o frete e tente novamente.' });
     if ((order.paymentId && !['rejected', 'cancelled'].includes(order.paymentStatus)) || order.orderStatus !== 'aguardando_pagamento') {
@@ -872,20 +884,20 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
     if (error instanceof CheckoutError) return res.status(400).json({ error: error.message });
     res.status(502).json({ error: 'Não foi possível abrir o pagamento. Tente novamente em instantes.' });
   }
-});
+}));
 
-function ownOrder(req, res, next) {
-  const order = orders().find(item => item.id === req.params.id && item.customer.id === req.user.id);
+const ownOrder = route(async (req, res, next) => {
+  const order = (await orders()).find(item => item.id === req.params.id && item.customer.id === req.user.id);
   if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
   req.order = order;
   next();
-}
-
-app.get('/api/orders/my', auth, (req, res) => {
-  res.json(orders().filter(order => order.customer.id === req.user.id).map(orderView));
 });
+
+app.get('/api/orders/my', auth, route(async (req, res) => {
+  res.json((await orders()).filter(order => order.customer.id === req.user.id).map(orderView));
+}));
 app.get('/api/orders/:id', auth, ownOrder, (req, res) => res.json(orderView(req.order)));
-app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, async (req, res) => {
+app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, route(async (req, res) => {
   const { paymentId } = req.body || {};
   if (paymentId != null && !validPaymentId(paymentId)) return res.status(400).json({ error: 'Identificador de pagamento inválido.' });
   try {
@@ -894,64 +906,60 @@ app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, async
   } catch {
     res.status(502).json({ error: 'A confirmação está temporariamente indisponível. Tente novamente em instantes.' });
   }
-});
-app.get('/api/admin/commerce', auth, adminOnly, (req, res) => {
-  const { coupons } = commerceSettings();
+}));
+app.get('/api/admin/commerce', auth, adminOnly, route(async (req, res) => {
+  const { coupons } = await commerceSettings();
   res.json({
-    products: products().map(({ id, name, price }) => ({ id, name, price })),
+    products: (await products()).map(({ id, name, price }) => ({ id, name, price })),
     coupons: Object.values(coupons),
-    ephemeral: process.env.RENDER === 'true' && !process.env.STORE_DATA_DIR
+    ephemeral: process.env.RENDER === 'true' && !durableStore
   });
-});
-app.patch('/api/admin/prices/:productId', auth, adminOnly, (req, res) => {
+}));
+app.patch('/api/admin/prices/:productId', auth, adminOnly, route(async (req, res) => {
   const { priceCents } = req.body || {};
   if (!Number.isInteger(priceCents) || priceCents < 1 || priceCents > 10000000) {
     return res.status(400).json({ error: 'Informe um preço entre R$ 0,01 e R$ 100.000,00.' });
   }
-  const product = products().find(item => item.id === req.params.productId);
+  const product = (await products()).find(item => item.id === req.params.productId);
   if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
-  const settings = commerceSettings();
-  settings.prices[product.id] = priceCents;
-  writeJson(FILES.commerce, settings);
+  await mutateData('commerce', settings => { settings.prices[product.id] = priceCents; });
   res.json({ price: priceCents / 100 });
-});
-app.put('/api/admin/coupons/:code', auth, adminOnly, (req, res) => {
+}));
+app.put('/api/admin/coupons/:code', auth, adminOnly, route(async (req, res) => {
   const code = couponCode(req.params.code);
   const { type, value, active } = req.body || {};
   if (!validCouponCode(code) || !['percent', 'fixed'].includes(type) || !Number.isInteger(value)
     || value < 1 || value > (type === 'percent' ? 99 : 10000000) || typeof active !== 'boolean') {
     return res.status(400).json({ error: 'Informe um código de 3 a 32 caracteres e um desconto válido.' });
   }
-  const settings = commerceSettings();
   const coupon = { code, type, value, active };
-  settings.coupons[code] = coupon;
-  writeJson(FILES.commerce, settings);
+  await mutateData('commerce', settings => { settings.coupons[code] = coupon; });
   res.json(coupon);
-});
-app.get('/api/admin/production-days', auth, adminOnly, (req, res) => {
-  const overrides = productionOverrides();
-  const items = products().map(({ id, name, productionDays }) => ({
+}));
+app.get('/api/admin/production-days', auth, adminOnly, route(async (req, res) => {
+  const overrides = await productionOverrides();
+  const items = (await products()).map(({ id, name, productionDays }) => ({
     id, name, productionDays, override: Object.hasOwn(overrides, id) ? overrides[id] : null
   }));
   res.json({ items, defaultDays: defaultProductionDays,
-    ephemeral: process.env.RENDER === 'true' && !process.env.STORE_DATA_DIR });
-});
-app.patch('/api/admin/production-days/:productId', auth, adminOnly, (req, res) => {
+    ephemeral: process.env.RENDER === 'true' && !durableStore });
+}));
+app.patch('/api/admin/production-days/:productId', auth, adminOnly, route(async (req, res) => {
   const { productionDays } = req.body || {};
   if (productionDays !== null && (!Number.isInteger(productionDays) || productionDays < 1 || productionDays > 90)) {
     return res.status(400).json({ error: 'Informe entre 1 e 90 dias úteis ou deixe o campo em branco para usar o padrão.' });
   }
-  const product = products().find(item => item.id === req.params.productId);
+  const product = (await products()).find(item => item.id === req.params.productId);
   if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
-  const overrides = productionOverrides();
-  if (productionDays === null) delete overrides[product.id];
-  else overrides[product.id] = productionDays;
-  writeJson(FILES.production, overrides);
+  await mutateData('production', overrides => {
+    if (productionDays === null) delete overrides[product.id];
+    else overrides[product.id] = productionDays;
+  });
   res.json({ id: product.id, override: productionDays, productionDays: productionDays ?? defaultProductionDays });
-});
-app.get('/api/admin/orders', auth, adminOnly, (req, res) => {
+}));
+app.get('/api/admin/orders', auth, adminOnly, route(async (req, res) => {
   const selectedStatus = String(req.query.status || 'todos');
-  const normalized = orders().map(orderView);
+  const normalized = (await orders()).map(orderView);
   const filtered = selectedStatus === 'todos' ? normalized : normalized.filter(order => order.orderStatus === selectedStatus);
   const approved = normalized.filter(order => order.paymentStatus === 'approved' && order.paymentVerified);
   const summary = {
@@ -960,46 +968,48 @@ app.get('/api/admin/orders', auth, adminOnly, (req, res) => {
     gross: approved.reduce((cents, order) => cents + Math.round(order.total * 100), 0) / 100
   };
   res.json({ statuses: ADMIN_ORDER_STATUSES, orders: filtered, totalOrders: normalized.length, summary });
-});
-app.post('/api/admin/orders/:id/sync-payment', auth, adminOnly, limitPaymentSync, async (req, res) => {
-  const order = orders().find(item => item.id === req.params.id);
+}));
+app.post('/api/admin/orders/:id/sync-payment', auth, adminOnly, limitPaymentSync, route(async (req, res) => {
+  const order = (await orders()).find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
   try {
     res.json(orderView(await syncOrderPayment(order)));
   } catch {
     res.status(502).json({ error: 'A confirmação está temporariamente indisponível.' });
   }
-});
-app.patch('/api/admin/orders/:id/status', auth, adminOnly, (req, res) => {
+}));
+app.patch('/api/admin/orders/:id/status', auth, adminOnly, route(async (req, res) => {
   const requestedStatus = normalizeOrderStatus(req.body?.orderStatus || req.body?.shippingStatus, null);
   if (!requestedStatus) return res.status(400).json({ error: 'Status inválido.' });
-  const all = orders();
-  const order = all.find(item => item.id === req.params.id);
-  if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
-  if (!['aguardando_pagamento', 'cancelado'].includes(requestedStatus) && (order.paymentStatus !== 'approved' || !order.paymentUpdatedAt)) {
-    return res.status(409).json({ error: 'Aguarde a confirmação do pagamento para iniciar o atendimento.' });
-  }
-  if (requestedStatus === 'aguardando_pagamento' && order.paymentStatus === 'approved') {
-    return res.status(409).json({ error: 'Este pagamento já foi confirmado.' });
-  }
   const suppliedTracking = req.body?.trackingCode;
   const trackingCode = typeof suppliedTracking === 'string' ? suppliedTracking.trim().toUpperCase() : '';
   if (suppliedTracking != null && (typeof suppliedTracking !== 'string' || (trackingCode && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(trackingCode)))) {
     return res.status(400).json({ error: 'Informe um código de rastreio no formato AA123456789BR.' });
   }
-  if (suppliedTracking != null && trackingCode && !['pac', 'sedex'].includes(order.shipping?.id)) {
-    return res.status(400).json({ error: 'O rastreio se aplica a pedidos enviados pelos Correios.' });
-  }
-  if (suppliedTracking != null) order.trackingCode = trackingCode || null;
-  order.orderStatus = requestedStatus;
-  order.shippingStatus = requestedStatus;
-  order.lastStatusChangeAt = new Date().toISOString();
-  order.updatedAt = new Date().toISOString();
-  saveOrders(all);
-  res.json(orderView(order));
-});
-app.get('/api/admin/notifications/new-sales', auth, adminOnly, (req, res) => {
-  const unseen = getUnseenSalesForAdmin(req.user).map(order => ({
+  const result = await mutateData('orders', all => {
+    const order = all.find(item => item.id === req.params.id);
+    if (!order) return { status: 404, error: 'Pedido não encontrado.' };
+    if (!['aguardando_pagamento', 'cancelado'].includes(requestedStatus) && (order.paymentStatus !== 'approved' || !order.paymentUpdatedAt)) {
+      return { status: 409, error: 'Aguarde a confirmação do pagamento para iniciar o atendimento.' };
+    }
+    if (requestedStatus === 'aguardando_pagamento' && order.paymentStatus === 'approved') {
+      return { status: 409, error: 'Este pagamento já foi confirmado.' };
+    }
+    if (trackingCode && !['pac', 'sedex'].includes(order.shipping?.id)) {
+      return { status: 400, error: 'O rastreio se aplica a pedidos enviados pelos Correios.' };
+    }
+    if (suppliedTracking != null) order.trackingCode = trackingCode || null;
+    order.orderStatus = requestedStatus;
+    order.shippingStatus = requestedStatus;
+    order.lastStatusChangeAt = new Date().toISOString();
+    order.updatedAt = order.lastStatusChangeAt;
+    return { order };
+  });
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  res.json(orderView(result.order));
+}));
+app.get('/api/admin/notifications/new-sales', auth, adminOnly, route(async (req, res) => {
+  const unseen = (await getUnseenSalesForAdmin(req.user)).map(order => ({
     id: order.id,
     customerName: order.customer?.name || 'Cliente',
     total: order.total || 0,
@@ -1012,16 +1022,16 @@ app.get('/api/admin/notifications/new-sales', auth, adminOnly, (req, res) => {
     orders: unseen.slice(0, 5),
     lastAdminSeenAt: req.user.lastAdminSeenAt || null
   });
-});
-app.post('/api/admin/notifications/new-sales/ack', auth, adminOnly, (req, res) => {
-  const allUsers = users();
-  const admin = allUsers.find(item => item.id === req.user.id);
-  if (!admin) return res.status(404).json({ error: 'Administrador não encontrado.' });
-  admin.lastAdminSeenAt = new Date().toISOString();
-  saveUsers(allUsers);
-  res.json({ ok: true, lastAdminSeenAt: admin.lastAdminSeenAt });
-});
-app.post('/api/payments/webhook', async (req, res) => {
+}));
+app.post('/api/admin/notifications/new-sales/ack', auth, adminOnly, route(async (req, res) => {
+  const lastAdminSeenAt = await mutateData('users', all => {
+    const admin = all.find(item => item.id === req.user.id);
+    if (admin) return admin.lastAdminSeenAt = new Date().toISOString();
+  });
+  if (!lastAdminSeenAt) return res.status(404).json({ error: 'Administrador não encontrado.' });
+  res.json({ ok: true, lastAdminSeenAt });
+}));
+app.post('/api/payments/webhook', route(async (req, res) => {
   if (!MP_ACCESS_TOKEN || !MP_WEBHOOK_SECRET) return res.sendStatus(503);
   const paymentId = req.query['data.id'];
   const requestId = req.get('x-request-id');
@@ -1036,12 +1046,12 @@ app.post('/api/payments/webhook', async (req, res) => {
   if (req.body?.type !== 'payment' && req.query.type !== 'payment') return res.sendStatus(200);
   try {
     const payment = await fetchPaymentById(paymentId);
-    if (payment?.external_reference) updateOrder(payment.external_reference, order => reconcilePayment(order, payment));
+    if (payment?.external_reference) await updateOrder(payment.external_reference, order => reconcilePayment(order, payment));
     res.sendStatus(200);
   } catch {
     res.sendStatus(503);
   }
-});
+}));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 app.use('/api', (error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -1053,6 +1063,6 @@ app.get('*', (req, res) => {
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
-if (sendOrderConfirmation && process.env.STORE_DATA_DIR) setInterval(deliverQueuedConfirmation, 30000).unref();
+if (sendOrderConfirmation && durableStore) setInterval(deliverQueuedConfirmation, 30000).unref();
 
 app.listen(PORT, () => console.log(`🚀 Artize rodando em ${BASE_URL}`));
