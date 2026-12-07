@@ -89,7 +89,7 @@ export function updateCartBadge() {
     floatingCart = document.createElement('a');
     floatingCart.className = 'floating-cart primary-btn';
     floatingCart.href = '/pages/carrinho.html';
-    floatingCart.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span aria-hidden="true"></span>';
+    floatingCart.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 4h2.8l2.1 9.6a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/></svg><span aria-hidden="true"></span>';
     document.body.append(floatingCart);
   }
   document.body.classList.toggle('has-floating-cart', Boolean(quantity));
