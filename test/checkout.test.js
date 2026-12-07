@@ -63,24 +63,27 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
       return Response.json(url.pathname.endsWith('/search') ? { results: [payment] } : payment);
     };`);
   const secret = 'sandbox-fixture-secret';
-  child = spawn(process.execPath, ['--import', mock, 'server.js'], {
-    env: {
-      ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: '',
-      STORE_DATA_DIR: path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
-      STORE_ADMIN_PASSWORD: 'fixture-admin-password', MP_ACCESS_TOKEN: 'provider-fixture',
-      MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
-      CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
-      CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
-      CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
-    }, stdio: ['ignore', 'pipe', 'pipe']
-  });
-  let log = '';
-  child.stderr.on('data', chunk => { log += chunk; });
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (await fetch(base + '/api/health').then(r => r.ok).catch(() => false)) break;
-    if (child.exitCode !== null || attempt === 99) assert.fail(log || 'Servidor indisponível');
-    await new Promise(resolve => setTimeout(resolve, 30));
+  async function startServer() {
+    child = spawn(process.execPath, ['--import', mock, 'server.js'], {
+      env: {
+        ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: '',
+        STORE_DATA_DIR: path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
+        STORE_ADMIN_PASSWORD: 'fixture-admin-password', STORE_PRODUCTION_DAYS: '3', MP_ACCESS_TOKEN: 'provider-fixture',
+        MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
+        CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
+        CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
+        CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
+      }, stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let log = '';
+    child.stderr.on('data', chunk => { log += chunk; });
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await fetch(base + '/api/health').then(r => r.ok).catch(() => false)) break;
+      if (child.exitCode !== null || attempt === 99) assert.fail(log || 'Servidor indisponível');
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
   }
+  await startServer();
 
   function request(url, { body, token, headers = {}, method = body === undefined ? 'GET' : 'POST' } = {}) {
     return fetch(base + url, {
@@ -141,6 +144,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const mine = await request('/api/orders/my', { token }).then(r => r.json());
   assert.equal(mine.length, 1);
   assert.equal(mine[0].shipping.address.city, 'Santarém');
+  assert.equal(mine[0].productionDays, 3);
   assert.equal(mine[0].shipping.parcels.length, 2);
   assert.equal(mine[0].shipping.parcels[0].weightGrams, 500);
   assert.equal(mine[0].orderStatus, 'aguardando_pagamento');
@@ -187,6 +191,15 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     method: 'PATCH', body: { orderStatus: 'em_producao' }, token: admin.token
   })).status, 200);
 
+  const statusEndpoint = `/api/admin/orders/${checkout.orderId}/status`;
+  const tracking = { orderStatus: 'enviado', trackingCode: 'aa123456789br' };
+  assert.equal((await request(statusEndpoint, { method: 'PATCH', body: tracking, token })).status, 403);
+  assert.equal((await request(statusEndpoint, { method: 'PATCH', body: tracking, token: admin.token })).status, 200);
+  const shipped = await request(orderUrl, { token }).then(r => r.json());
+  assert.equal(shipped.orderStatus, 'enviado');
+  assert.equal(shipped.trackingCode, 'AA123456789BR');
+  const storedOrders = JSON.parse(await fs.readFile(path.join(directory, 'store', 'orders.json'), 'utf8'));
+  assert.equal(storedOrders.find(order => order.id === checkout.orderId).trackingCode, 'AA123456789BR');
   await fs.writeFile(paymentFile, JSON.stringify({ ...payment, status: 'pending', date_last_updated: '2026-01-01T09:00:00Z' }));
   assert.equal((await sync()).order.paymentStatus, 'approved');
   assert.equal((await request('/api/auth/logout', { method: 'POST', token })).status, 204);
@@ -204,6 +217,9 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.route(url => url.hostname === 'sandbox.mercadopago.com.br',
           route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Checkout de teste</h1>' }));
         await page.goto(base + '/pages/caneca-ceramica.html', { waitUntil: 'domcontentloaded' });
+        await page.getByLabel('CEP para simular o frete de 1 unidade').fill('68000-000');
+        await page.getByRole('button', { name: 'Simular frete' }).click();
+        await page.getByText('PAC · Correios ·', { exact: false }).waitFor();
         await page.locator('button[data-add-art]:visible').first().click();
         await page.goto(base + '/pages/carrinho.html');
         await page.locator('.cart-item').waitFor();
@@ -227,6 +243,10 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.locator('input[value="pickup"]:checked').waitFor();
         const providerResponse = page.waitForResponse(url => url.url().endsWith(preference));
         await page.locator('#checkoutBtn').click();
+        await page.locator('#orderReview').getByText('Retirada em Londrina/PR', { exact: false }).first().waitFor();
+        assert.equal(await page.locator('#orderReview img').count(), 1);
+        await page.locator('#orderReview').getByText('Até 3 dias úteis', { exact: false }).waitFor();
+        await page.locator('#confirmCheckout').click();
         const response = await providerResponse;
         assert.equal(response.status(), 200);
         await page.waitForURL('https://sandbox.mercadopago.com.br/**');
@@ -252,5 +272,12 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
       }
     });
   }
+
+  const exited = once(child, 'exit');
+  child.kill();
+  await exited;
+  await startServer();
+  const persisted = await request('/api/admin/orders?status=enviado', { token: admin.token }).then(r => r.json());
+  assert.equal(persisted.orders.find(order => order.id === checkout.orderId).trackingCode, 'AA123456789BR');
 
 });

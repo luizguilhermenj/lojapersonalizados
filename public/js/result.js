@@ -1,3 +1,4 @@
+import { orderProgress } from '/js/order-progress.js';
 import { api, escapeHtml, getSession, loginPath, paymentLabel, readCart, safeCheckoutUrl, writeCart } from '/js/app.js';
 
 const status = document.getElementById('resultStatus');
@@ -41,6 +42,7 @@ function showOrder(order) {
       ${addressLabel ? `<div><strong>Endereço</strong><div>${escapeHtml(addressLabel)}</div></div>` : ''}
       <div><strong>Pagamento</strong><div>${escapeHtml(order.paymentId || '—')}</div></div>
     </div>
+    ${orderProgress(order)}
     <div class="toolbar">
       ${checkoutUrl ? `<a class="primary-btn" href="${escapeHtml(checkoutUrl)}">Ir ao pagamento</a>` : ''}
       ${order.whatsappUrl ? `<a class="primary-btn" href="${escapeHtml(order.whatsappUrl)}" target="_blank" rel="noopener">Notificar vendedor</a>` : ''}

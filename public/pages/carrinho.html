@@ -46,10 +46,18 @@
       </div>
     </fieldset>
     <div class="summary-list"><div><span>Subtotal</span><strong id="subtotalValue">R$ 0,00</strong></div><div><span>Frete</span><strong id="shippingValue">R$ 0,00</strong></div><div class="total-row"><span>Total</span><strong id="totalValue">R$ 0,00</strong></div></div>
-    <button id="checkoutBtn" class="primary-btn" type="button">Ir para pagamento</button>
+    <button id="checkoutBtn" class="primary-btn" type="button">Revisar pedido</button>
     <p id="cartFeedback" class="feedback" role="status" aria-live="polite"></p>
   </aside>
 </main>
+<dialog id="orderReview" aria-labelledby="orderReviewTitle" class="card order-review">
+  <h2 id="orderReviewTitle">Revise seu pedido</h2>
+  <div id="reviewDetails"></div>
+  <form method="dialog" class="toolbar">
+    <button class="ghost-btn" value="edit" autofocus>Voltar e editar</button>
+    <button id="confirmCheckout" class="primary-btn" value="pay">Ir para pagamento</button>
+  </form>
+</dialog>
 <script type="module" src="/js/app.js"></script><script type="module" src="/js/cart.js"></script><!-- artize:footer -->
 <footer class="site-footer" id="siteFooter">
   <div class="container footer-grid">

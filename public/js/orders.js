@@ -1,3 +1,4 @@
+import { orderProgress } from '/js/order-progress.js';
 import { api, escapeHtml, getSession, loginPath, paymentLabel, safeCheckoutUrl } from '/js/app.js';
 
 const list = document.getElementById('ordersList');
@@ -7,7 +8,6 @@ let loading = false;
 
 function orderCard(order) {
   const paymentStatus = escapeHtml(order.paymentStatus || 'pending');
-  const orderStatus = escapeHtml(String(order.orderStatus || 'aguardando_pagamento').replaceAll('_', ' '));
   const checkoutUrl = safeCheckoutUrl(order.checkoutUrl);
   const paymentText = order.paymentStatus === 'approved' && !order.paymentVerified
     ? 'Confirmação do pagamento pendente' : paymentLabel(order.paymentStatus);
@@ -18,8 +18,8 @@ function orderCard(order) {
       <div><strong>Total</strong><div>${BRL.format(order.total)}</div></div>
       <div><strong>Frete</strong><div>${escapeHtml(order.shipping?.label || '—')} • ${BRL.format(order.shipping?.price || 0)}</div></div>
       <div><strong>Itens</strong><div>${escapeHtml(order.items.map(item => `${item.quantity}x ${item.name}`).join(', '))}</div></div>
-      <div><strong>Andamento</strong><div>${orderStatus}</div></div>
-    </div><div class="toolbar">
+
+    </div>${orderProgress(order)}<div class="toolbar">
       <a class="ghost-btn" href="/pages/resultado.html?order_id=${encodeURIComponent(order.id)}">Ver pedido e pagamento</a>
       ${checkoutUrl ? `<a class="primary-btn" href="${escapeHtml(checkoutUrl)}">Ir ao pagamento</a>` : ''}
       ${order.whatsappUrl ? `<a class="ghost-btn" href="${escapeHtml(order.whatsappUrl)}" target="_blank" rel="noopener">Notificar vendedor</a>` : ''}

@@ -28,3 +28,6 @@ h2 {font-size:clamp(1.35rem,4vw,1.9rem)}
 .skip-link:focus {transform:translateY(0)}
 @media(min-width:48rem) {.mobile-stack {display:flex}.page-stack {gap:var(--space-6);padding-block:var(--space-6) var(--space-8)}}
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
+
+.order-progress {display:flex;flex-wrap:wrap;gap:6px 20px;padding-inline-start:22px;font-size:.875rem}
+.order-progress [aria-current="step"] {font-weight:750;text-decoration:underline;text-underline-offset:4px}

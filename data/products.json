@@ -1,6 +1,7 @@
 [
   {
     "id": "caneca-chopp",
+    "specifications": {"material": "Vidro"},
     "slug": "caneca-chopp",
     "name": "Caneca Chopp",
     "category": "Canecas",
@@ -14,6 +15,7 @@
   },
   {
     "id": "caneca-ceramica",
+    "specifications": {"material": "Cerâmica"},
     "slug": "caneca-ceramica",
     "name": "Caneca de Cerâmica",
     "category": "Canecas",
@@ -26,6 +28,7 @@
   },
   {
     "id": "caneca-vidro-transparente",
+    "specifications": {"material": "Vidro"},
     "slug": "caneca-vidro-transparente",
     "name": "Caneca de Vidro Transparente",
     "category": "Canecas",
@@ -38,6 +41,7 @@
   },
   {
     "id": "caneca-vidro-fosco",
+    "specifications": {"material": "Vidro fosco"},
     "slug": "caneca-vidro-fosco",
     "name": "Caneca de Vidro Fosco",
     "category": "Canecas",
@@ -50,6 +54,7 @@
   },
   {
     "id": "caneca-plastico",
+    "specifications": {"material": "Plástico"},
     "slug": "caneca-plastico",
     "name": "Caneca de Plástico",
     "category": "Canecas",
@@ -62,6 +67,7 @@
   },
   {
     "id": "relogio-azulejo",
+    "specifications": {"material": "Azulejo"},
     "slug": "relogio-azulejo",
     "name": "Relógio em Azulejo",
     "category": "Relógios",
@@ -86,6 +92,7 @@
   },
   {
     "id": "porta-retrato-azulejo",
+    "specifications": {"material": "Azulejo"},
     "slug": "porta-retrato-azulejo",
     "name": "Porta Retrato em Azulejo",
     "category": "Azulejos",
@@ -99,6 +106,7 @@
   },
   {
     "id": "squeeze-aluminio",
+    "specifications": {"material": "Alumínio"},
     "slug": "squeeze-aluminio",
     "name": "Squeeze de Alumínio com Mosquetão",
     "category": "Squeezes",
@@ -111,6 +119,7 @@
   },
   {
     "id": "squeeze-termico",
+    "specifications": {"capacity": "500 ml"},
     "slug": "squeeze-termico",
     "name": "Squeeze Térmico 500 ml",
     "category": "Squeezes",
@@ -123,6 +132,7 @@
   },
   {
     "id": "squeeze-termico-bambu",
+    "specifications": {"capacity": "500 ml"},
     "slug": "squeeze-termico-bambu",
     "name": "Squeeze Térmico 500 ml com Tampa de Bambu",
     "category": "Squeezes",

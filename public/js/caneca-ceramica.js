@@ -1,4 +1,4 @@
-import { addToCart } from '/js/app.js';
+import { addToCart, api, businessDays } from '/js/app.js';
 import { ART_CATEGORIES, buildCategories, filterArts, categoryPath as pathForCategory } from '/js/art-categories.js';
 
 const artGrid = document.getElementById('artGrid');
@@ -215,6 +215,69 @@ const productGallery = customProductPage || shirtPage || clockPage || document.b
 const galleryCategory = shirtPage ? 'Camisetas' : clockPage ? 'Relógios' : 'Squeezes';
 const productSlug = !productGallery ? 'caneca-ceramica' : shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || (customProductPage ? '' : 'squeeze-aluminio');
 
+function addPurchaseDetails(product) {
+  const section = document.createElement('div');
+  section.className = 'stack compact';
+  const details = document.createElement('p');
+  const specs = [
+    ['Material', product.specifications?.material],
+    ['Capacidade', product.specifications?.capacity],
+    ['Dimensões', product.specifications?.dimensions]
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(' · ');
+  details.textContent = [specs || product.meta, product.productionDays
+    ? `Produção em até ${businessDays(product.productionDays)} após confirmação do pagamento.`
+    : 'Prazo de produção a confirmar com a loja.'].filter(Boolean).join(' · ');
+  section.append(details);
+  if (product.price != null) {
+    const form = document.createElement('form');
+    form.className = 'stack compact';
+    const label = document.createElement('label');
+    label.textContent = 'CEP para simular o frete de 1 unidade';
+    const cep = document.createElement('input');
+    Object.assign(cep, { className: 'field', inputMode: 'numeric', autocomplete: 'postal-code',
+      placeholder: '00000-000', maxLength: 9, pattern: '[0-9]{5}-?[0-9]{3}', required: true });
+    label.append(cep);
+    const button = document.createElement('button');
+    Object.assign(button, { className: 'ghost-btn', type: 'submit', textContent: 'Simular frete' });
+    const result = document.createElement('div');
+    result.setAttribute('role', 'status');
+    form.append(label, button, result);
+    let revision = 0;
+    cep.addEventListener('input', () => {
+      revision++;
+      result.textContent = '';
+      button.disabled = false;
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const current = ++revision;
+      button.disabled = true;
+      result.textContent = 'Consultando frete…';
+      try {
+        const quote = await api('/api/shipping/quote', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cep: cep.value, items: [{ productId: product.id, quantity: 1 }] })
+        });
+        if (revision !== current) return;
+        const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        result.replaceChildren(...quote.options.map(option => {
+          const line = document.createElement('div');
+          line.textContent = option.id === 'pickup' ? option.regionLabel
+            : `${option.label} · ${money.format(option.price)} · até ${businessDays(option.days)} após postagem`;
+          return line;
+        }));
+        if (quote.notice) result.append(document.createTextNode(quote.notice));
+      } catch (error) {
+        if (revision === current) result.textContent = error.message;
+      } finally {
+        if (revision === current) button.disabled = false;
+      }
+    });
+    section.append(form);
+  }
+  document.querySelector('.summary-price-row').after(section);
+}
+
 async function loadGalleryProduct() {
   const response = await fetch('/api/products');
   if (!response.ok) throw new Error('Catálogo indisponível.');
@@ -228,6 +291,7 @@ async function loadGalleryProduct() {
   if (customProductPage) document.querySelector('.summary-copy').textContent = baseProduct.description;
   const mobilePrice = document.querySelector('.mobile-purchase small');
   if (mobilePrice) mobilePrice.textContent = price;
+  addPurchaseDetails(baseProduct);
 }
 
 async function loadArtes() {

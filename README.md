@@ -135,3 +135,9 @@ Render e avaliar limpeza do histórico separadamente. Checkout depende dessa
 variável no ambiente; não restaurar o segredo no Git. Demais variáveis devem ser
 configuradas conforme `.env.example`. Merge/deploy de homologação autorizado pelo
 proprietário; produção continua dependente dessas pendências.
+
+### Produção, rastreio e e-mail
+
+- Defina `STORE_PRODUCTION_DAYS` com o prazo em dias úteis após o pagamento. O site informa o prazo de transporte dos Correios separadamente, a partir da postagem.
+- No painel de pedidos, informe o código de rastreio ao atualizar o envio. O cliente vê a etapa do pedido e o link dos Correios na conta. Para retirada, a etapa de envio aparece como pronta para retirada.
+- A confirmação de pagamento por e-mail usa `RESEND_API_KEY` e `STORE_EMAIL_FROM` com remetente verificado. A fila fica no diretório persistente da loja e usa o ID do pedido para evitar reenvio durante tentativas de recuperação. Ela envia apenas para compras em produção com pagamento confirmado pelo Mercado Pago. Teste com as credenciais e o remetente da operação antes da abertura.

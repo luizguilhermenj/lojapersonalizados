@@ -1,4 +1,4 @@
-import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl } from '/js/app.js';
+import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays } from '/js/app.js';
 
 const cartItems = document.getElementById('cartItems');
 const subtotalValue = document.getElementById('subtotalValue');
@@ -10,6 +10,8 @@ const options = document.getElementById('shippingOptions');
 const address = document.getElementById('deliveryAddress');
 const checkout = document.getElementById('checkoutBtn');
 const feedback = document.getElementById('cartFeedback');
+const review = document.getElementById('orderReview');
+const reviewDetails = document.getElementById('reviewDetails');
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 let quote;
@@ -40,6 +42,7 @@ function updateTotals() {
 
 function invalidateQuote() {
   quoteRevision++;
+  if (review.open) review.close('edit');
   quote = null;
   selectedShipping = null;
   options.replaceChildren();
@@ -64,19 +67,20 @@ function changeQuantity(key, delta) {
 
 function renderCart() {
   const cart = readCart();
-  cartItems.innerHTML = cart.length ? cart.map(item => {
+  cartItems.innerHTML = cart.length ? cart.map((item, index) => {
+    const unitPrice = quote?.unitPrices?.[index] ?? item.price;
     const key = escapeHtml(item.cartKey || item.productId);
     return `<article class="cart-item">
       <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="96" height="96" loading="lazy" decoding="async">
       <div><h3>${escapeHtml(item.baseName || item.name)}</h3>
-        <p>${item.variation ? `Arte escolhida: ${escapeHtml(item.variation)}<br>` : ''}${BRL.format(item.price)} por unidade</p>
+        <p>${item.variation ? `Arte escolhida: ${escapeHtml(item.variation)}<br>` : ''}${BRL.format(unitPrice)} por unidade</p>
         <div class="qty-row">
           <button class="decrease" data-action="decrease" aria-label="Diminuir quantidade" type="button" data-key="${key}">−</button>
           <span>${item.quantity}</span>
           <button class="increase" data-action="increase" aria-label="Aumentar quantidade" type="button" data-key="${key}">+</button>
           <button class="ghost-btn remove" data-action="remove" type="button" data-key="${key}">Remover</button>
         </div>
-      </div><strong>${BRL.format(item.price * item.quantity)}</strong>
+      </div><strong>${BRL.format(unitPrice * item.quantity)}</strong>
     </article>`;
   }).join('') : '<p class="feedback">Seu carrinho está vazio.</p>';
   quoteButton.disabled = !cart.length;
@@ -137,7 +141,7 @@ async function calculateQuote(preferredShippingId) {
       input.checked = true;
       input.closest('label').classList.add('active');
     }
-    updateTotals();
+    renderCart();
     showMessage(result.notice || (result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.'), result.notice ? 'info' : 'success');
   } catch (error) {
     if (revision === quoteRevision) showMessage(error.message, 'error');
@@ -155,7 +159,7 @@ options.addEventListener('change', event => {
   updateTotals();
 });
 
-checkout.addEventListener('click', async () => {
+checkout.addEventListener('click', () => {
   if (openingCheckout) return;
   const session = getSession();
   if (!session) {
@@ -168,6 +172,34 @@ checkout.addEventListener('click', async () => {
     return;
   }
   if (!address.hidden && ![...address.querySelectorAll('input')].every(input => input.reportValidity())) return;
+  const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
+  const toDoor = selectedShipping.id !== 'pickup';
+  const destination = toDoor
+    ? [formAddress.street, formAddress.number, formAddress.district, formAddress.city, formAddress.complement, cep.value].filter(Boolean).join(', ')
+    : 'Retirada em Londrina/PR';
+  reviewDetails.innerHTML = `
+    <ul class="review-items">${cart.map((item, index) => `<li>
+      <img src="${escapeHtml(item.image)}" alt="" width="56" height="56">
+      <div><strong>${escapeHtml(item.baseName || item.name)}</strong>
+      ${item.variation ? `<div>${escapeHtml(item.variation)}</div>` : ''}
+      <small>${item.quantity} × ${BRL.format(quote.unitPrices[index])}</small></div></li>`).join('')}</ul>
+    <dl class="review-totals">
+      <div><dt>Recebimento</dt><dd>${escapeHtml(selectedShipping.label)} · ${escapeHtml(destination)}</dd></div>
+      <div><dt>Produção</dt><dd>${quote.productionDays ? `Até ${businessDays(quote.productionDays)} após confirmação do pagamento` : 'Prazo a confirmar com a loja'}</dd></div>
+      ${toDoor ? `<div><dt>Transporte</dt><dd>Até ${businessDays(selectedShipping.days)} após postagem</dd></div>` : ''}
+      <div><dt>Subtotal</dt><dd>${BRL.format(quote.subtotal)}</dd></div>
+      <div><dt>Frete</dt><dd>${BRL.format(selectedShipping.price)}</dd></div>
+      <div><dt><strong>Total</strong></dt><dd><strong>${BRL.format(quote.subtotal + selectedShipping.price)}</strong></dd></div>
+    </dl>`;
+  review.returnValue = 'edit';
+  review.showModal();
+});
+
+review.addEventListener('close', async () => {
+  if (review.returnValue !== 'pay' || !selectedShipping || openingCheckout) return;
+  const session = getSession();
+  if (!session) return goToLogin();
+  const cart = readCart();
   const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
   const payload = JSON.stringify({
     items: requestItems(cart), shippingId: selectedShipping.id,

@@ -1,3 +1,4 @@
+import { createOrderConfirmation } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
 import { squeezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
@@ -21,6 +22,12 @@ const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const WHATSAPP_STORE_NUMBER = process.env.WHATSAPP_STORE_NUMBER || '5543984244532';
 const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN?.trim().replace(/^APP_USR_SEU_TOKEN$/, '') || '';
+const configuredProductionDays = Number(process.env.STORE_PRODUCTION_DAYS);
+const productionDays = Number.isInteger(configuredProductionDays) && configuredProductionDays >= 1
+  && configuredProductionDays <= 90 ? configuredProductionDays : null;
+const sendOrderConfirmation = createOrderConfirmation({
+  apiKey: process.env.RESEND_API_KEY, from: process.env.STORE_EMAIL_FROM, baseUrl: BASE_URL
+});
 const DATA_DIR = path.join(__dirname, 'data');
 const STORE_DIR = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : DATA_DIR;
 const MP_WEBHOOK_SECRET = process.env.MP_WEBHOOK_SECRET || '';
@@ -405,12 +412,44 @@ function reconcilePayment(order, payment) {
   order.paymentUpdatedAt = new Date(timestamp).toISOString();
   order.updatedAt = new Date().toISOString();
   if (!wasApproved && payment.status === 'approved') order.paidAt ||= order.updatedAt;
+  if (sendOrderConfirmation && process.env.STORE_DATA_DIR && order.sandbox === false && payment.status === 'approved') {
+    order.confirmationEmail ??= { attempts: 0, nextAt: Date.now() };
+  }
   Object.assign(order, normalizeAdminOrder(order));
   return true;
 }
 
+let sendingConfirmation = false;
+async function deliverQueuedConfirmation() {
+  if (sendingConfirmation) return;
+  sendingConfirmation = true;
+  try {
+    const order = orders().find(order => order.paymentStatus === 'approved' && order.confirmationEmail
+      && !order.confirmationEmail.sentAt && order.confirmationEmail.attempts < 8 && order.confirmationEmail.nextAt <= Date.now());
+    if (!order) return;
+    try {
+      await sendOrderConfirmation(order);
+      updateOrder(order.id, current => {
+        current.confirmationEmail.sentAt = new Date().toISOString();
+        return true;
+      });
+    } catch {
+      updateOrder(order.id, current => {
+        const entry = current.confirmationEmail;
+        entry.attempts++;
+        entry.nextAt = Date.now() + 60000 * 2 ** (entry.attempts - 1);
+        return true;
+      });
+    }
+  } catch {
+    console.error('Fila de confirmações de pedido indisponível.');
+  } finally {
+    sendingConfirmation = false;
+  }
+}
+
 function orderView(order) {
-  const { checkoutKey, checkoutFingerprint, checkout, ...visible } = normalizeAdminOrder(order);
+  const { checkoutKey, checkoutFingerprint, checkout, confirmationEmail, ...visible } = normalizeAdminOrder(order);
   return {
     ...visible,
     paymentVerified: Boolean(visible.paymentUpdatedAt),
@@ -477,7 +516,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
 const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
 
-app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products()));
+app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products().map(product => ({ ...product, productionDays }))));
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
 const artCatalog = durableArts ? createDurableCatalog({
@@ -592,7 +631,8 @@ app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
     const subtotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0) / 100;
     const quote = await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
-    res.json({ ...quote, options, subtotal });
+    const unitPrices = cart.map(({ product }) => product.price);
+    res.json({ ...quote, options, subtotal, productionDays, unitPrices });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
@@ -718,7 +758,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
           customer: { id: req.user.id, name: req.user.name, email: req.user.email },
           items: orderItems,
           shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
-          paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, createdAt: now, updatedAt: now
+          paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, productionDays, createdAt: now, updatedAt: now
         }));
         all.unshift(order);
         saveOrders(all);
@@ -799,6 +839,15 @@ app.patch('/api/admin/orders/:id/status', auth, adminOnly, (req, res) => {
   if (requestedStatus === 'aguardando_pagamento' && order.paymentStatus === 'approved') {
     return res.status(409).json({ error: 'Este pagamento já foi confirmado.' });
   }
+  const suppliedTracking = req.body?.trackingCode;
+  const trackingCode = typeof suppliedTracking === 'string' ? suppliedTracking.trim().toUpperCase() : '';
+  if (suppliedTracking != null && (typeof suppliedTracking !== 'string' || (trackingCode && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(trackingCode)))) {
+    return res.status(400).json({ error: 'Informe um código de rastreio no formato AA123456789BR.' });
+  }
+  if (suppliedTracking != null && trackingCode && !['pac', 'sedex'].includes(order.shipping?.id)) {
+    return res.status(400).json({ error: 'O rastreio se aplica a pedidos enviados pelos Correios.' });
+  }
+  if (suppliedTracking != null) order.trackingCode = trackingCode || null;
   order.orderStatus = requestedStatus;
   order.shippingStatus = requestedStatus;
   order.lastStatusChangeAt = new Date().toISOString();
@@ -860,5 +909,7 @@ app.get('*', (req, res) => {
   if (req.path === '/' || req.path === '') return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
+
+if (sendOrderConfirmation && process.env.STORE_DATA_DIR) setInterval(deliverQueuedConfirmation, 30000).unref();
 
 app.listen(PORT, () => console.log(`🚀 Artize rodando em ${BASE_URL}`));

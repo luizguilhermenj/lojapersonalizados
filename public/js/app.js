@@ -9,6 +9,7 @@ export function readCart() {
 }
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => htmlEntities[char]);
+export const businessDays = days => days === 1 ? '1 dia útil' : `${days} dias úteis`;
 export const loginPath = destination => `/pages/login.html?next=${encodeURIComponent(destination)}`;
 export function safeCheckoutUrl(value) {
   try {
