@@ -23,7 +23,7 @@ fs.rmSync(runtime+'/data/appearance', {recursive:true,force:true});
 const base = 'http://127.0.0.1:3198';
 let server;
 async function start(themeEnv = {}) {
- server = spawn(process.execPath,['server.js'], {cwd:runtime,env:{...process.env,PORT:'3198',BASE_URL:base,MP_ACCESS_TOKEN:'',DATABASE_URL:'',NODE_ENV:'test',RENDER:'',THEME_STORAGE_DIR:'',THEME_STORAGE_DURABLE:'',...themeEnv},stdio:['ignore','pipe','pipe']});
+ server = spawn(process.execPath,['server.js'], {cwd:runtime,env:{...process.env,PORT:'3198',BASE_URL:base,MP_ACCESS_TOKEN:'',DATABASE_URL:'',NODE_ENV:'test',RENDER:'',THEME_STORAGE_DIR:'',THEME_STORAGE_DURABLE:'',CORREIOS_EMBALAGENS_FILE:'',...themeEnv},stdio:['ignore','pipe','pipe']});
  let failure = ''; server.stderr.on('data', d=>failure+=d);
  for(let n=0;n<100;n++){try{if((await fetch(base+'/api/health')).ok)return;}catch{} await new Promise(r=>setTimeout(r,100));}
  throw Error('Startup failed: '+failure);
@@ -154,9 +154,9 @@ try {
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('artize_cart_v1'))[0].quantity),2);
  await page.locator('#cepInput').fill('86010000');await page.locator('#quoteShippingBtn').click();
  await page.locator('.shipping-option').first().waitFor();
- assert.equal(await page.locator('.shipping-option').count(),3);
+ assert.equal(await page.locator('.shipping-option').count(),1);
  const quote=await json('/api/shipping/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cep:'86010000',items:[{productId:product.id,quantity:1}]})});
- assert.equal(quote.status,200);assert.equal(quote.data.options.length,3);
+ assert.equal(quote.status,200);assert.deepEqual(quote.data.options.map(option => option.id), ["pickup"]);
  assert.equal((await json('/api/checkout/create-preference',{method:'POST'})).status,401);
  assert.equal((await json('/api/checkout/create-preference',{method:'POST',headers:{Authorization:`Bearer ${customer.token}`,'Content-Type':'application/json'},body:JSON.stringify({items:[]})})).status,400);
  assert.deepEqual((await json('/api/products')).data,catalogBefore);

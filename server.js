@@ -1,3 +1,4 @@
+import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
 import { squeezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
 import { SyncError, cloudinaryConfig } from './lib/cloudinary-arts.js';
@@ -197,56 +198,36 @@ function validateCart(items) {
     return { product, quantity: item.quantity, variationId: item.variationId };
   });
 }
-function shippingQuote(cep, items) {
-  const totalWeight = items.reduce((sum, item) => sum + (item.product.weightKg || 0.3) * item.quantity, 0);
-  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-
-  const pickupOption = {
-    id: 'pickup',
-    label: 'Retirar na loja',
-    price: 0,
-    days: 1,
-    regionLabel: 'Retirada em Londrina/PR'
-  };
-
-  if (cep == null || (typeof cep === 'string' && !cep.trim())) {
-    return { origin: 'Londrina/PR', region: 'pickup', state: 'PR', options: [pickupOption] };
+const correios = createCorreios();
+let packaging;
+if (process.env.CORREIOS_EMBALAGENS_FILE) {
+  try {
+    packaging = validatePackaging(readJson(path.resolve(process.env.CORREIOS_EMBALAGENS_FILE)));
+  } catch {
+    console.error('Cadastro de embalagens dos Correios inválido. Entregas indisponíveis.');
   }
+}
 
-  const { region, state } = cepToRegion(cep);
-  const regionBase = {
-    sul: { pac: 17.9, sedex: 28.9, pacDays: 4, sedexDays: 2 },
-    sudeste: { pac: 22.9, sedex: 34.9, pacDays: 6, sedexDays: 3 },
-    'centro-oeste': { pac: 24.9, sedex: 39.9, pacDays: 6, sedexDays: 3 },
-    nordeste: { pac: 29.9, sedex: 46.9, pacDays: 8, sedexDays: 4 },
-    norte: { pac: 34.9, sedex: 54.9, pacDays: 10, sedexDays: 5 }
-  }[region];
+async function shippingQuote(cep, items) {
+  const origin = 'Londrina/PR';
+  const pickup = { id: 'pickup', label: 'Retirar na loja', price: 0, days: 1, regionLabel: 'Retirada em Londrina/PR' };
+  if (cep == null || (typeof cep === 'string' && !cep.trim())) return { origin, options: [pickup] };
 
-  const weightFactor = Math.max(0, totalWeight - 0.5) * 9.5;
-  const insuranceFactor = subtotal > 150 ? 4.5 : 0;
-
-  return {
-    origin: 'Londrina/PR',
-    region,
-    state,
-    options: [
-      pickupOption,
-      {
-        id: 'pac',
-        label: 'Entrega econômica (base Correios)',
-        price: Number((regionBase.pac + weightFactor + insuranceFactor).toFixed(2)),
-        days: regionBase.pacDays,
-        regionLabel: `${state} • saída de Londrina/PR`
-      },
-      {
-        id: 'sedex',
-        label: 'Entrega rápida (base Correios)',
-        price: Number((regionBase.sedex + weightFactor + insuranceFactor).toFixed(2)),
-        days: regionBase.sedexDays,
-        regionLabel: `${state} • saída de Londrina/PR`
-      }
-    ]
-  };
+  const destination = cepToRegion(cep);
+  const quote = { origin, ...destination, options: [pickup] };
+  if (!correios.configured || !packaging) return { ...quote, notice: 'Entrega indisponível no momento. A retirada na loja está disponível.' };
+  const parcels = packCart(items, packaging);
+  if (!parcels) return { ...quote, notice: 'Este carrinho precisa de uma cotação de entrega pela loja. A retirada está disponível.' };
+  try {
+    const options = await correios.quote(destination.cep, parcels);
+    return options.length ? {
+      ...quote, options: [pickup, ...options.map(option => ({
+        ...option, regionLabel: `${parcels.length} ${parcels.length === 1 ? 'volume' : 'volumes'} · prazo após postagem`
+      }))]
+    } : { ...quote, notice: 'Os Correios não retornaram entrega ao endereço para este CEP e carrinho. A retirada está disponível.' };
+  } catch {
+    return { ...quote, notice: 'A consulta aos Correios está indisponível. Tente novamente ou selecione retirada na loja.' };
+  }
 }
 function recalcOrder(order) {
   const subtotal = order.items.reduce((sum, item) => sum + Math.round(item.unitPrice * 100) * item.quantity, 0);
@@ -579,12 +560,14 @@ app.post('/api/auth/logout', auth, (req, res) => {
   res.sendStatus(204);
 });
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
-app.post('/api/shipping/quote', (req, res, next) => {
+app.post('/api/shipping/quote', async (req, res, next) => {
   try {
     const { cep, items } = req.body || {};
     const cart = validateCart(items);
     const subtotal = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0) / 100;
-    res.json({ ...shippingQuote(cep, cart), subtotal });
+    const quote = await shippingQuote(cep, cart);
+    const options = quote.options.map(({ parcels, ...option }) => option);
+    res.json({ ...quote, options, subtotal });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
@@ -669,9 +652,14 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
     const key = req.get('Idempotency-Key');
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
     const cart = validateCart(items);
-    const quote = shippingQuote(cep, cart);
+    const quote = await shippingQuote(shippingId === 'pickup' ? null : cep, cart);
     const selected = quote.options.find(option => option.id === shippingId);
-    if (!selected) throw new CheckoutError('Selecione uma modalidade de frete disponível.');
+    if (!selected) {
+      if (shippingId === 'pac' || shippingId === 'sedex') {
+        return res.status(409).json({ code: 'quote_changed', error: quote.notice || 'Este frete está indisponível. Calcule novamente.' });
+      }
+      throw new CheckoutError('Selecione uma modalidade de frete disponível.');
+    }
     const delivery = selected.id === 'pickup' ? null : Object.fromEntries(
       ['street', 'number', 'district', 'city', 'complement'].map(field => [
         field, typeof address?.[field] === 'string' ? address[field].trim() : ''
@@ -691,7 +679,7 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
     }
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
       cart.map(item => [item.product.id, item.quantity, item.variationId || null]),
-      shippingId, selected.id === 'pickup' ? null : cepToRegion(cep).cep, delivery
+      shippingId, selected.id === 'pickup' ? null : quote.cep, delivery
     ])).digest('hex');
     let order = orders().find(item => item.customer.id === req.user.id && item.checkoutKey === key);
     if (!order) {
@@ -704,7 +692,7 @@ app.post('/api/checkout/create-preference', auth, async (req, res) => {
           id: crypto.randomUUID(), checkoutKey: key, checkoutFingerprint: fingerprint, sandbox: MP_SANDBOX,
           customer: { id: req.user.id, name: req.user.name, email: req.user.email },
           items: orderItems,
-          shipping: { ...selected, cep: delivery ? cepToRegion(cep).cep : '', origin: quote.origin, ...(delivery && { address: { ...delivery, state: quote.state } }) },
+          shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
           paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, createdAt: now, updatedAt: now
         }));
         all.unshift(order);

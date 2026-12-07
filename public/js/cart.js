@@ -128,7 +128,7 @@ quoteButton.addEventListener('click', async () => {
       options.querySelector('label').classList.add('active');
     }
     updateTotals();
-    showMessage(result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.', 'success');
+    showMessage(result.notice || (result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.'), result.notice ? 'info' : 'success');
   } catch (error) {
     if (revision === quoteRevision) showMessage(error.message, 'error');
   }

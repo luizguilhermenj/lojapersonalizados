@@ -27,6 +27,12 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     });
   });
   const base = `http://127.0.0.1:${port}`;
+  const packaging = path.join(directory, 'packaging.json');
+  await fs.writeFile(packaging, JSON.stringify({
+    products: { 'caneca-ceramica': { lengthCm: 12, widthCm: 11, heightCm: 10, weightGrams: 420 } },
+    boxes: [{ id: 'test-box', lengthCm: 16, widthCm: 14, heightCm: 15,
+      innerLengthCm: 15, innerWidthCm: 13, innerHeightCm: 14, weightGrams: 80 }]
+  }));
   const mock = path.join(directory, 'provider.mjs');
   const paymentFile = path.join(directory, 'payment.json');
   const requestsFile = path.join(directory, 'preferences.jsonl');
@@ -34,6 +40,19 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     import fs from 'node:fs';
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
+      if (url.hostname === 'apihom.correios.com.br') {
+        const body = JSON.parse(options.body);
+        if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
+        if (url.pathname.startsWith('/preco/')) {
+          return Response.json(body.parametrosProduto.map(row => {
+            if (row.psObjeto !== '500' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86010000') {
+              throw new Error('Incorrect parcel');
+            }
+            return { coProduto: row.coProduto, nuRequisicao: row.nuRequisicao, pcFinal: row.coProduto === '03298' ? '21,55' : '35,80' };
+          }));
+        }
+        return Response.json(body.parametrosPrazo.map(row => ({ coProduto: row.coProduto, prazoEntrega: 5, entregaDomiciliar: 'S' })));
+      }
       if (url.hostname !== 'api.mercadopago.com') throw new Error('External calls disabled');
       if (url.pathname === '/checkout/preferences') {
         const body = JSON.parse(options.body);
@@ -49,7 +68,10 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
       ...process.env, PORT: String(port), NODE_ENV: 'test', RENDER: '', BASE_URL: base, DATABASE_URL: '',
       STORE_DATA_DIR: path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
       STORE_ADMIN_PASSWORD: 'fixture-admin-password', MP_ACCESS_TOKEN: 'provider-fixture',
-      MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret
+      MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
+      CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
+      CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
+      CORREIOS_CEP_ORIGEM: '86010000', CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
     }, stdio: ['ignore', 'pipe', 'pipe']
   });
   let log = '';
@@ -84,6 +106,8 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const { subtotal, options, state } = await request('/api/shipping/quote', { body: { items, cep: '68000-000' } }).then(r => r.json());
   const shipping = options.find(option => option.id === 'pac');
   assert.equal(state, 'PA');
+  assert.equal(shipping.price, 43.10);
+  assert.equal(shipping.parcels, undefined);
   const total = Math.round((subtotal + shipping.price) * 100);
   const body = {
     items, shippingId: shipping.id, cep: '68000-000', quotedTotal: total,
@@ -111,6 +135,8 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   const mine = await request('/api/orders/my', { token }).then(r => r.json());
   assert.equal(mine.length, 1);
   assert.equal(mine[0].shipping.address.city, 'Santarém');
+  assert.equal(mine[0].shipping.parcels.length, 2);
+  assert.equal(mine[0].shipping.parcels[0].weightGrams, 500);
   assert.equal(mine[0].orderStatus, 'aguardando_pagamento');
   assert.equal(mine[0].checkoutUrl, checkout.checkoutUrl);
   assert.equal(mine[0].checkoutKey, undefined);
