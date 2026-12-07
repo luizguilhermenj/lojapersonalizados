@@ -4,7 +4,6 @@ import { ART_CATEGORIES, buildCategories, filterArts, categoryPath as pathForCat
 const artGrid = document.getElementById('artGrid');
 const themeFilters = document.getElementById('themeFilters');
 const filterSummary = document.getElementById('filterSummary');
-const selectedMockup = document.getElementById('selectedMockup');
 const selectedArtName = document.getElementById('selectedArtName');
 const selectedArtDescription = document.getElementById('selectedArtDescription');
 const selectedThemeEyebrow = document.getElementById('selectedThemeEyebrow');
@@ -138,25 +137,13 @@ function artLabel(art) {
 }
 
 function syncSelectedArt() {
-  selectedMockup.hidden = !selectedArt;
-  const emptyPreview = document.getElementById('previewEmpty');
-  emptyPreview.hidden = Boolean(selectedArt);
-  document.getElementById('previewEmptyCategory').textContent = categoryPath(currentTheme, currentSubcategory);
   document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = !selectedArt || baseProduct?.price == null);
   if (!selectedArt) {
-    selectedMockup?.removeAttribute('src');
     activeCard?.classList.remove('active');
     activeCard = null;
     if (selectedArtName) selectedArtName.textContent = 'Escolha outra coleção enquanto as novidades chegam';
     if (selectedArtDescription) selectedArtDescription.textContent = 'Coleção ainda indisponível nesta homologação.';
     return;
-  }
-
-  if (selectedMockup) {
-    const nextImage=previews[selectedArt.id]?.preview || selectedArt.image;
-    if(selectedMockup.getAttribute('src')!==nextImage)selectedMockup.src = nextImage;
-    selectedMockup.width = selectedMockup.height = 800;
-    selectedMockup.alt = `${baseProduct.name} com ${artLabel(selectedArt)}`;
   }
 
   if (selectedArtName) selectedArtName.textContent = artLabel(selectedArt);
@@ -291,7 +278,7 @@ const productSlug = !productGallery ? 'caneca-ceramica' : shirtPage ? 'camiseta'
 
 function addPurchaseDetails(product) {
   const section = document.createElement('div');
-  section.className = 'stack compact';
+  section.className = 'product-purchase-details stack compact';
   const details = document.createElement('p');
   const specs = [
     ['Material', product.specifications?.material],

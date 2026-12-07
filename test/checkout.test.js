@@ -266,6 +266,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         for (const card of cards) {
           await page.goto(card.href, { waitUntil: 'domcontentloaded' });
           await page.locator('.art-card').first().waitFor();
+          assert.equal(await page.locator('.customizer-hero img').count(), 0);
           if (card.requiresQuote) {
             const quote = page.getByRole('link', { name: 'Consultar preço no WhatsApp' });
             await quote.waitFor();
