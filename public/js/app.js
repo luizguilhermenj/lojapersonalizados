@@ -29,7 +29,8 @@ export function addToCart(item){
   const cart=readCart();
   const cartKey=item.cartKey||item.productId;
   const existing=cart.find(p=>(p.cartKey||p.productId)===cartKey);
-  const quantity = item.quantity || 1;
+  const quantity = item.quantity ?? 1;
+  if (!Number.isInteger(quantity) || quantity < 1) return false;
   if ((!existing && cart.length >= 50) || cart.reduce((sum, row) => sum + row.quantity, 0) + quantity > 100) return false;
   if (existing) existing.quantity += quantity;
   else cart.push({ ...item, cartKey, quantity });

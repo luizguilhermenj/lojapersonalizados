@@ -64,6 +64,11 @@
           <strong id="selectedArtName">Selecione uma arte</strong>
           <span id="selectedArtDescription" hidden></span>
         </div>
+        <div class="cta-row">
+          <button id="addSelectedArtBtn" data-add-art disabled class="primary-btn" type="button">Adicionar ao carrinho</button>
+          <a class="ghost-btn" href="/pages/carrinho.html">Ir para o carrinho</a>
+        </div>
+        <p id="customizerFeedback" class="feedback" role="status" aria-live="polite"></p>
       </div>
     </section>
 
@@ -86,6 +91,7 @@
       <button id="loadMoreArts" class="ghost-btn load-more" type="button" hidden>Mostrar mais artes</button>
     </section>
   </main>
+  <div class="mobile-purchase" aria-label="Comprar camiseta"><div><small>Consultando preço…</small><strong id="mobileArtName">Escolha uma arte</strong></div><button class="primary-btn" type="button" data-add-art disabled>Adicionar</button></div>
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/caneca-ceramica.js"></script>
 <!-- artize:footer -->

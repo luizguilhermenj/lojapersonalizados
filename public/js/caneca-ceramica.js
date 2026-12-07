@@ -11,6 +11,57 @@ const selectedThemeEyebrow = document.getElementById('selectedThemeEyebrow');
 const totalArtsLabel = document.getElementById('totalArtsLabel');
 const mobileArtName = document.getElementById('mobileArtName');
 const customizerFeedback = document.getElementById('customizerFeedback');
+const mobilePurchase = document.querySelector('.mobile-purchase');
+const mobilePrice = mobilePurchase?.querySelector('small');
+const purchaseButtons = [...document.querySelectorAll('[data-add-art]')];
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+let quantity = 1;
+const purchaseFeedback = [customizerFeedback];
+const quantityControls = [];
+
+function purchaseMessage(message, success) {
+  for (const status of purchaseFeedback) {
+    status.className = `feedback ${success ? 'success' : 'error'}`;
+    status.textContent = message;
+  }
+}
+
+function updateQuantity(value) {
+  quantity = value;
+  const valid = Number.isInteger(value) && value >= 1 && value <= 100;
+  for (const { input, decrease, increase } of quantityControls) {
+    input.value = Number.isNaN(value) ? '' : value;
+    decrease.disabled = !valid || value === 1;
+    increase.disabled = !valid || value === 100;
+  }
+  if (mobilePrice && baseProduct?.price != null) {
+    mobilePrice.textContent = valid ? `${money.format(baseProduct.price * value)} · ${value} un.` : money.format(baseProduct.price);
+  }
+  document.dispatchEvent(new Event('artize:quantity-change'));
+}
+
+for (const purchase of purchaseButtons) {
+  const group = document.createElement('div');
+  group.className = 'product-quantity';
+  group.hidden = true;
+  group.innerHTML = `<button class="ghost-btn" type="button" aria-label="Diminuir quantidade">−</button>
+    <label>Quantidade<input type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required></label>
+    <button class="ghost-btn" type="button" aria-label="Aumentar quantidade">+</button>`;
+  const input = group.querySelector('input');
+  const [decrease, increase] = group.querySelectorAll('button');
+  decrease.addEventListener('click', () => updateQuantity(quantity - 1));
+  increase.addEventListener('click', () => updateQuantity(quantity + 1));
+  input.addEventListener('input', () => updateQuantity(input.valueAsNumber));
+  quantityControls.push({ input, decrease, increase, group, purchase });
+  purchase.before(group);
+}
+if (mobilePurchase) {
+  const status = document.createElement('div');
+  status.setAttribute('role', 'status');
+  status.className = 'feedback';
+  mobilePurchase.append(status);
+  purchaseFeedback.push(status);
+}
 
 let baseProduct;
 
@@ -232,7 +283,7 @@ function addPurchaseDetails(product) {
     const form = document.createElement('form');
     form.className = 'stack compact';
     const label = document.createElement('label');
-    label.textContent = 'CEP para simular o frete de 1 unidade';
+    label.textContent = 'CEP para simular o frete';
     const cep = document.createElement('input');
     Object.assign(cep, { className: 'field', inputMode: 'numeric', autocomplete: 'postal-code',
       placeholder: '00000-000', maxLength: 9, pattern: '[0-9]{5}-?[0-9]{3}', required: true });
@@ -243,20 +294,26 @@ function addPurchaseDetails(product) {
     result.setAttribute('role', 'status');
     form.append(label, button, result);
     let revision = 0;
-    cep.addEventListener('input', () => {
+    function clearFreightQuote() {
       revision++;
       result.textContent = '';
       button.disabled = false;
-    });
+    }
+    cep.addEventListener('input', clearFreightQuote);
+    document.addEventListener('artize:quantity-change', clearFreightQuote);
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+        result.textContent = 'Informe uma quantidade de 1 a 100 unidades.';
+        return;
+      }
       const current = ++revision;
       button.disabled = true;
       result.textContent = 'Consultando frete…';
       try {
         const quote = await api('/api/shipping/quote', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cep: cep.value, items: [{ productId: product.id, quantity: 1 }] })
+          body: JSON.stringify({ cep: cep.value, items: [{ productId: product.id, quantity }] })
         });
         if (revision !== current) return;
         const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -274,6 +331,14 @@ function addPurchaseDetails(product) {
       }
     });
     section.append(form);
+  } else if (product.quoteUrl) {
+    const link = document.createElement('a');
+    link.className = 'ghost-btn';
+    link.href = product.quoteUrl;
+    link.textContent = 'Consultar preço no WhatsApp';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    section.append(link);
   }
   document.querySelector('.summary-price-row').after(section);
 }
@@ -289,8 +354,20 @@ async function loadGalleryProduct() {
   document.querySelector('h1').textContent = baseProduct.name;
   document.querySelector('.summary-price-row strong').textContent = price;
   if (customProductPage) document.querySelector('.summary-copy').textContent = baseProduct.description;
-  const mobilePrice = document.querySelector('.mobile-purchase small');
   if (mobilePrice) mobilePrice.textContent = price;
+  for (const { group, purchase } of quantityControls) {
+    group.hidden = baseProduct.price == null;
+    purchase.hidden = baseProduct.price == null;
+  }
+  if (mobilePurchase) mobilePurchase.hidden = baseProduct.price == null;
+  if (baseProduct.price != null) {
+    const reviewLink = document.createElement('a');
+    reviewLink.className = 'ghost-btn gallery-purchase-link';
+    reviewLink.href = '#selectionBox';
+    reviewLink.textContent = 'Ver quantidade e carrinho';
+    document.querySelector('.customizer-section-head').append(reviewLink);
+  }
+  updateQuantity(quantity);
   addPurchaseDetails(baseProduct);
 }
 
@@ -329,8 +406,10 @@ async function loadArtes() {
   }
 }
 
-function addSelectedArt() {
+function addSelectedArt(event) {
   if (!selectedArt || baseProduct?.price == null) return;
+  const control = quantityControls.find(entry => entry.purchase === event.currentTarget);
+  if (!control.input.reportValidity()) return;
 
   const cartKey = `${baseProduct.id}::${selectedArt.id}`;
   const added = addToCart({
@@ -339,16 +418,14 @@ function addSelectedArt() {
     name: `${baseProduct.name} • ${artLabel(selectedArt)}`,
     price: baseProduct.price,
     image: selectedArt.image,
-    quantity: 1,
+    quantity,
     variation: artLabel(selectedArt),
     variationId: selectedArt.id,
     baseName: baseProduct.name
   });
 
-  if (customizerFeedback) {
-    customizerFeedback.className = added ? 'feedback success' : 'feedback error';
-    customizerFeedback.textContent = added ? `${artLabel(selectedArt)} adicionada ao carrinho.` : 'Limite do carrinho atingido. Revise as quantidades.';
-  }
+  purchaseMessage(added ? `${quantity} ${quantity === 1 ? 'unidade adicionada' : 'unidades adicionadas'} ao carrinho.`
+    : 'Limite do carrinho atingido. Revise as quantidades.', added);
 }
 document.querySelectorAll('[data-add-art]').forEach(button => button.addEventListener('click',addSelectedArt));
 

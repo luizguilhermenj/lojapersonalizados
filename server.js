@@ -1,6 +1,6 @@
 import { createOrderConfirmation } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
-import { squeezeArts } from './lib/squeeze-arts.js';
+import { publishedSqueezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
 import { SyncError, cloudinaryConfig } from './lib/cloudinary-arts.js';
 import { createNeonArtStore } from './lib/neon-art-store.js';
@@ -530,7 +530,13 @@ app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
 const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
 
-app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products()));
+app.get('/api/products', (req, res) => {
+  const number = WHATSAPP_STORE_NUMBER.replace(/\D/g, '');
+  const catalog = products().map(product => product.price == null && number ? {
+    ...product, quoteUrl: `https://wa.me/${number}?text=${encodeURIComponent(`Olá! Gostaria de consultar o preço de ${product.name}.`)}`
+  } : product);
+  res.set('Cache-Control', 'public, max-age=60').json(catalog);
+});
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
 const artCatalog = durableArts ? createDurableCatalog({
@@ -553,7 +559,7 @@ async function listProductArts(product) {
   if (Object.hasOwn(productArts, product)) return productArts[product];
   if (product === 'caneca-ceramica') return artCatalog.get();
   if (product === 'camiseta') return readJson(path.join(DATA_DIR, 'camiseta-arts-index.json'));
-  return squeezeArts(product);
+  return publishedSqueezeArts(product);
 }
 app.get(['/api/squeeze-arts/:product', '/api/product-arts/:product'], async (req, res) => {
   try {
@@ -710,11 +716,12 @@ async function createPreference(order) {
 async function resolveOrderItems(cart) {
   const artLists = new Map();
   return Promise.all(cart.map(async ({ product, quantity, variationId }) => {
-    const needsArt = variationId || Object.hasOwn(productArts, product.id);
+    const needsArt = variationId || ['caneca-ceramica', 'camiseta', 'relogio-azulejo'].includes(product.id)
+      || product.category === 'Squeezes' || Object.hasOwn(productArts, product.id);
     if (needsArt && !artLists.has(product.id)) artLists.set(product.id, listProductArts(product.id));
     const collection = needsArt ? await artLists.get(product.id) : null;
     const art = variationId ? collection?.find(entry => entry.id === variationId) : null;
-    if ((variationId && !art) || (Object.hasOwn(productArts, product.id) && !art)) {
+    if (needsArt && !art) {
       throw new CheckoutError(`Escolha uma arte válida para ${product.name}.`);
     }
     return {

@@ -224,6 +224,51 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   assert.equal((await request('/api/auth/logout', { method: 'POST', token })).status, 204);
   assert.equal((await request(orderUrl, { token })).status, 401);
   if (process.env.ARTIZE_BROWSER_TEST === 'true') {
+    await t.test('cada card da vitrine oferece compra com quantidade ou consulta de preço', async () => {
+      const { chromium } = await import('playwright');
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox']
+      });
+      try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        await page.route('https://res.cloudinary.com/**', route => route.abort());
+        await page.goto(base + '/pages/home.html', { waitUntil: 'domcontentloaded' });
+        await page.locator('.product-card .choose-btn').first().waitFor();
+        const cards = await page.locator('.product-card .choose-btn').evaluateAll(links =>
+          links.map(link => ({ href: link.href, requiresQuote: link.textContent === 'Consultar preço' })));
+        assert.equal(cards.length, 8);
+        for (const card of cards) {
+          await page.goto(card.href, { waitUntil: 'domcontentloaded' });
+          await page.locator('.art-card').first().waitFor();
+          if (card.requiresQuote) {
+            const quote = page.getByRole('link', { name: 'Consultar preço no WhatsApp' });
+            await quote.waitFor();
+            assert.match(await quote.getAttribute('href'), /^https:\/\/wa\.me\//);
+            assert.equal(await page.locator('button[data-add-art]:visible').count(), 0);
+            continue;
+          }
+          const purchase = page.locator('.mobile-purchase');
+          await purchase.getByRole('button', { name: 'Aumentar quantidade' }).click();
+          await purchase.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('3');
+          await purchase.getByRole('button', { name: 'Adicionar', exact: true }).click();
+          await purchase.getByRole('status').getByText('3 unidades adicionadas ao carrinho.').waitFor();
+        }
+        await page.goto(base + '/pages/carrinho.html');
+        const quantities = await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1')).map(item => item.quantity));
+        assert.deepEqual(quantities, Array(7).fill(3));
+
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(base + '/pages/camiseta.html?categoria=natal');
+        const desktopQuantity = page.locator('.cta-row').getByRole('spinbutton', { name: 'Quantidade', exact: true });
+        await desktopQuantity.fill('4');
+        await page.locator('#addSelectedArtBtn').click();
+        await page.locator('#customizerFeedback').getByText('4 unidades adicionadas ao carrinho.').waitFor();
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))
+          .find(item => item.productId === 'camiseta').quantity), 7);
+      } finally {
+        await browser.close();
+      }
+    });
     await t.test('Chrome móvel: arte, frete, login, pagamento e retorno', async () => {
       const { chromium } = await import('playwright');
       const browser = await chromium.launch({
@@ -236,7 +281,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.route(url => url.hostname === 'sandbox.mercadopago.com.br',
           route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Checkout de teste</h1>' }));
         await page.goto(base + '/pages/caneca-ceramica.html', { waitUntil: 'domcontentloaded' });
-        await page.getByLabel('CEP para simular o frete de 1 unidade').fill('68000-000');
+        await page.getByLabel('CEP para simular o frete').fill('68000-000');
         await page.getByRole('button', { name: 'Simular frete' }).click();
         await page.getByText('PAC · Correios ·', { exact: false }).waitFor();
         await page.locator('button[data-add-art]:visible').first().click();

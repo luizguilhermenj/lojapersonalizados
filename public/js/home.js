@@ -96,7 +96,7 @@ function productRoute(product) {
 }
 
 function productActionMarkup(product) {
-  return `<a class="primary-btn choose-btn" href="${escapeHtml(productRoute(product))}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
+  return `<a class="primary-btn choose-btn" href="${escapeHtml(productRoute(product))}">${product.price == null ? 'Consultar preço' : product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
 }
 
 const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
