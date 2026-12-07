@@ -205,6 +205,7 @@ review.addEventListener('close', async () => {
     items: requestItems(cart), shippingId: selectedShipping.id,
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
     address: address.hidden ? null : formAddress,
+    quotedProductionDays: quote.productionDays,
     quotedTotal: Math.round((quote.subtotal + selectedShipping.price) * 100)
   });
   openingCheckout = true;

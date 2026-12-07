@@ -17,3 +17,4 @@ data/cloudinary-arts.json.*.tmp
 /data/sessions.json
 /data/*.json.*.tmp
 /data/correios-embalagens.json
+/data/production-days.json

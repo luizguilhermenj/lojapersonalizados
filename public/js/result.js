@@ -1,5 +1,5 @@
 import { orderProgress } from '/js/order-progress.js';
-import { api, escapeHtml, getSession, loginPath, paymentLabel, readCart, safeCheckoutUrl, writeCart } from '/js/app.js';
+import { api, businessDays, escapeHtml, getSession, loginPath, paymentLabel, readCart, safeCheckoutUrl, writeCart } from '/js/app.js';
 
 const status = document.getElementById('resultStatus');
 const details = document.getElementById('orderDetails');
@@ -38,6 +38,7 @@ function showOrder(order) {
     <div class="order-meta">
       <div><strong>Total</strong><div>${BRL.format(order.total)}</div></div>
       <div><strong>Itens</strong><div>${escapeHtml(order.items.map(item => `${item.quantity}x ${item.name}`).join(', '))}</div></div>
+      ${order.productionDays ? `<div><strong>Prazo de confecção</strong><div>Até ${businessDays(order.productionDays)} após o pagamento</div></div>` : ''}
       <div><strong>Frete</strong><div>${escapeHtml(order.shipping?.label || '—')}</div></div>
       ${addressLabel ? `<div><strong>Endereço</strong><div>${escapeHtml(addressLabel)}</div></div>` : ''}
       <div><strong>Pagamento</strong><div>${escapeHtml(order.paymentId || '—')}</div></div>

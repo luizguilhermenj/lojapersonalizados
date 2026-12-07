@@ -23,7 +23,7 @@ const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\
 const WHATSAPP_STORE_NUMBER = process.env.WHATSAPP_STORE_NUMBER || '5543984244532';
 const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN?.trim().replace(/^APP_USR_SEU_TOKEN$/, '') || '';
 const configuredProductionDays = Number(process.env.STORE_PRODUCTION_DAYS);
-const productionDays = Number.isInteger(configuredProductionDays) && configuredProductionDays >= 1
+const defaultProductionDays = Number.isInteger(configuredProductionDays) && configuredProductionDays >= 1
   && configuredProductionDays <= 90 ? configuredProductionDays : null;
 const sendOrderConfirmation = createOrderConfirmation({
   apiKey: process.env.RESEND_API_KEY, from: process.env.STORE_EMAIL_FROM, baseUrl: BASE_URL
@@ -37,7 +37,8 @@ const FILES = {
   products: path.join(DATA_DIR, 'products.json'),
   users: path.join(STORE_DIR, 'users.json'),
   orders: path.join(STORE_DIR, 'orders.json'),
-  sessions: path.join(STORE_DIR, 'sessions.json')
+  sessions: path.join(STORE_DIR, 'sessions.json'),
+  production: path.join(STORE_DIR, 'production-days.json')
 };
 const ADMIN_ORDER_STATUSES = ['aguardando_pagamento', 'aguardando_processamento', 'em_producao', 'enviado', 'entregue', 'cancelado'];
 
@@ -84,7 +85,20 @@ function writeJson(file, data) {
     fs.rmSync(temporary, { force: true });
   }
 }
-function products() { return readJson(FILES.products); }
+function productionOverrides() {
+  try { return readJson(FILES.production); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+}
+function products() {
+  const overrides = productionOverrides();
+  return readJson(FILES.products).map(product => ({
+    ...product, productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
+  }));
+}
+function cartProductionDays(cart) {
+  const deadlines = cart.map(({ product }) => product.productionDays);
+  return deadlines.some(days => days == null) ? null : Math.max(...deadlines);
+}
 function users() { return readJson(FILES.users); }
 function orders() { return readJson(FILES.orders); }
 function sessions() { return readJson(FILES.sessions); }
@@ -516,7 +530,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
 const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
 
-app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products().map(product => ({ ...product, productionDays }))));
+app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products()));
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
 const artCatalog = durableArts ? createDurableCatalog({
@@ -632,7 +646,7 @@ app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
     const quote = await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
     const unitPrices = cart.map(({ product }) => product.price);
-    res.json({ ...quote, options, subtotal, productionDays, unitPrices });
+    res.json({ ...quote, options, subtotal, productionDays: cartProductionDays(cart), unitPrices });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
     res.status(400).json({ error: error.message });
@@ -713,10 +727,14 @@ async function resolveOrderItems(cart) {
 
 app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res) => {
   try {
-    const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal } = req.body || {};
+    const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal, quotedProductionDays } = req.body || {};
     const key = req.get('Idempotency-Key');
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
     const cart = validateCart(items);
+    const productionDays = cartProductionDays(cart);
+    if (quotedProductionDays !== undefined && quotedProductionDays !== productionDays) {
+      return res.status(409).json({ code: 'quote_changed', error: 'O prazo de confecção mudou. Recalcule o frete para revisar seu pedido.' });
+    }
     const quote = await shippingQuote(shippingId === 'pickup' ? null : cep, cart);
     const selected = quote.options.find(option => option.id === shippingId);
     if (!selected) {
@@ -768,8 +786,8 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
     if ((order.paymentId && !['rejected', 'cancelled'].includes(order.paymentStatus)) || order.orderStatus !== 'aguardando_pagamento') {
       return res.status(409).json({ error: 'Esta compra já está em acompanhamento na página de pedidos.' });
     }
-    if (Math.round(order.total * 100) !== expectedTotal) {
-      return res.status(409).json({ code: 'attempt_changed', error: 'O valor desta tentativa mudou. Recalcule o frete para iniciar outra.' });
+    if (Math.round(order.total * 100) !== expectedTotal || (quotedProductionDays !== undefined && (order.productionDays ?? null) !== productionDays)) {
+      return res.status(409).json({ code: 'attempt_changed', error: 'O valor ou o prazo desta tentativa mudou. Recalcule o frete para iniciar outra.' });
     }
     if (order.checkout) return res.json({
       orderId: order.id, checkoutUrl: order.sandbox ? order.checkout.sandboxInitPoint : order.checkout.initPoint,
@@ -805,6 +823,27 @@ app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, async
   } catch {
     res.status(502).json({ error: 'A confirmação está temporariamente indisponível. Tente novamente em instantes.' });
   }
+});
+app.get('/api/admin/production-days', auth, adminOnly, (req, res) => {
+  const overrides = productionOverrides();
+  const items = products().map(({ id, name, productionDays }) => ({
+    id, name, productionDays, override: Object.hasOwn(overrides, id) ? overrides[id] : null
+  }));
+  res.json({ items, defaultDays: defaultProductionDays,
+    ephemeral: process.env.RENDER === 'true' && !process.env.STORE_DATA_DIR });
+});
+app.patch('/api/admin/production-days/:productId', auth, adminOnly, (req, res) => {
+  const { productionDays } = req.body || {};
+  if (productionDays !== null && (!Number.isInteger(productionDays) || productionDays < 1 || productionDays > 90)) {
+    return res.status(400).json({ error: 'Informe entre 1 e 90 dias úteis ou deixe o campo em branco para usar o padrão.' });
+  }
+  const product = products().find(item => item.id === req.params.productId);
+  if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+  const overrides = productionOverrides();
+  if (productionDays === null) delete overrides[product.id];
+  else overrides[product.id] = productionDays;
+  writeJson(FILES.production, overrides);
+  res.json({ id: product.id, override: productionDays, productionDays: productionDays ?? defaultProductionDays });
 });
 app.get('/api/admin/orders', auth, adminOnly, (req, res) => {
   const selectedStatus = String(req.query.status || 'todos');

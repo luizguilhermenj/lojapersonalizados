@@ -116,6 +116,25 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     items, shippingId: shipping.id, cep: '68000-000', quotedTotal: total,
     address: { street: 'Rua das Flores', number: '20', district: 'Centro', city: 'Santarém' }
   };
+  const deadlines = '/api/admin/production-days';
+  const ceramicDeadline = deadlines + '/caneca-ceramica';
+  assert.equal((await request(deadlines)).status, 401);
+  assert.equal((await request(deadlines, { token })).status, 403);
+  const changeDeadline = days => request(ceramicDeadline, {
+    method: 'PATCH', body: { productionDays: days }, token: admin.token
+  });
+  assert.equal((await changeDeadline(1.5)).status, 400);
+  assert.equal((await changeDeadline(7)).status, 200);
+  const mixed = await request('/api/shipping/quote', {
+    body: { items: [...items, { productId: 'camiseta', quantity: 1 }] }
+  }).then(res => res.json());
+  assert.equal(mixed.productionDays, 7);
+  const stale = await request('/api/checkout/create-preference', {
+    body: { ...body, quotedProductionDays: 3 }, token, headers: { 'Idempotency-Key': randomUUID() }
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await changeDeadline(null)).status, 200);
+
   const preference = '/api/checkout/create-preference';
   const headers = { 'Idempotency-Key': randomUUID() };
   assert.equal((await request(preference, { body, headers })).status, 401);
@@ -266,6 +285,18 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         await page.getByRole('button', { name: 'Atualizar pagamento' }).click();
         await page.getByText('Pagamento aprovado', { exact: true }).waitFor();
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('artize_cart_v1'))), []);
+        await request('/api/admin/notifications/new-sales/ack', { method: 'POST', token: admin.token });
+        await page.evaluate(async currentAdmin => {
+          const { setSession } = await import('/js/app.js');
+          setSession(currentAdmin);
+        }, admin);
+        await page.goto(base + '/pages/admin.html');
+        const form = page.locator('#productionProducts form').filter({ hasText: 'Caneca de Cerâmica' });
+        await form.getByLabel('Caneca de Cerâmica').fill('6');
+        await form.getByRole('button', { name: 'Salvar prazo' }).click();
+        await page.locator('#productionFeedback').getByText('prazo atualizado para 6 dias úteis', { exact: false }).waitFor();
+        await page.reload();
+        assert.equal(await form.getByLabel('Caneca de Cerâmica').inputValue(), '6');
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();
@@ -273,11 +304,16 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
     });
   }
 
+  assert.equal((await changeDeadline(9)).status, 200);
   const exited = once(child, 'exit');
   child.kill();
   await exited;
   await startServer();
   const persisted = await request('/api/admin/orders?status=enviado', { token: admin.token }).then(r => r.json());
-  assert.equal(persisted.orders.find(order => order.id === checkout.orderId).trackingCode, 'AA123456789BR');
+  const persistedOrder = persisted.orders.find(order => order.id === checkout.orderId);
+  assert.equal(persistedOrder.trackingCode, 'AA123456789BR');
+  assert.equal(persistedOrder.productionDays, 3);
+  const storedDeadlines = await request(deadlines, { token: admin.token }).then(r => r.json());
+  assert.equal(storedDeadlines.items.find(item => item.id === 'caneca-ceramica').productionDays, 9);
 
 });

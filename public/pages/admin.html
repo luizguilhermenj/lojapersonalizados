@@ -43,7 +43,7 @@
     <a class="back-link" href="/pages/home.html">← Voltar para loja</a>
 
     <header class="admin-page-heading"><div><p class="admin-eyebrow">Área de gestão</p><h1>Painel administrativo</h1><p>Pedidos e identidade da loja em um só lugar.</p></div><a class="ghost-btn" href="/pages/pedidos.html">Visão do cliente</a></header>
-    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#appearancePanel">Aparência e Temas</a></nav>
+    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#productionPanel">Prazos de confecção</a><a href="#appearancePanel">Aparência e Temas</a></nav>
     <section class="card" id="ordersPanel" aria-labelledby="ordersTitle">
       <div class="section-head">
         <div>
@@ -68,6 +68,13 @@
       <div id="adminOrders" class="stack"></div>
       <p id="adminFeedback" class="feedback" role="status" aria-live="polite"></p>
     </section>
+    <section class="card" id="productionPanel" aria-labelledby="productionTitle">
+      <h2 id="productionTitle">Prazos de confecção</h2>
+      <p id="productionDefault"></p>
+      <div class="stack compact" id="productionProducts"></div>
+      <p class="feedback" role="status" id="productionFeedback"></p>
+    </section>
+
     <section id="appearancePanel" class="card" hidden aria-labelledby="appearanceTitle">
       <p class="admin-eyebrow">A identidade da sua loja</p><h2 id="appearanceTitle">Aparência e Temas</h2>
       <p>Escolha uma identidade visual e pré-visualize antes de publicar. A ativação é manual.</p>
@@ -136,6 +143,7 @@
 
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/admin.js"></script>
+  <script type="module" src="/js/admin-production.js"></script>
   <script type="module" src="/js/admin-themes.js"></script>
 <!-- artize:footer -->
 <footer class="site-footer" id="siteFooter">
