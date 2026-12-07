@@ -1,7 +1,7 @@
 import { createNeonStoreData } from './lib/neon-store-data.js';
 import { artworkFile, mugPersonalization, parsePersonalization, sanitizeArtwork, storeArtwork } from './lib/personalized-art.js';
 import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
-import { createOrderConfirmation } from './lib/order-confirmation.js';
+import { createOrderConfirmation, createSaleNotification } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
 import { publishedSqueezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
@@ -28,9 +28,11 @@ const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN?.trim().replace(/^APP_USR_SE
 const configuredProductionDays = Number(process.env.STORE_PRODUCTION_DAYS);
 const defaultProductionDays = Number.isInteger(configuredProductionDays) && configuredProductionDays >= 1
   && configuredProductionDays <= 90 ? configuredProductionDays : null;
-const sendOrderConfirmation = createOrderConfirmation({
-  apiKey: process.env.RESEND_API_KEY, from: process.env.STORE_EMAIL_FROM, baseUrl: BASE_URL
-});
+const emailOptions = { apiKey: process.env.RESEND_API_KEY, from: process.env.STORE_EMAIL_FROM, baseUrl: BASE_URL };
+const orderEmails = [
+  ['confirmationEmail', createOrderConfirmation(emailOptions)],
+  ['saleNotificationEmail', createSaleNotification({ ...emailOptions, to: process.env.STORE_SALES_EMAIL_TO })]
+].filter(([, send]) => send);
 const DATA_DIR = path.join(__dirname, 'data');
 const STORE_DIR = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : DATA_DIR;
 const MP_WEBHOOK_SECRET = process.env.MP_WEBHOOK_SECRET || '';
@@ -440,44 +442,54 @@ function reconcilePayment(order, payment) {
   order.paymentUpdatedAt = new Date(timestamp).toISOString();
   order.updatedAt = new Date().toISOString();
   if (!wasApproved && payment.status === 'approved') order.paidAt ||= order.updatedAt;
-  if (sendOrderConfirmation && durableStore && order.sandbox === false && payment.status === 'approved') {
-    order.confirmationEmail ??= { attempts: 0, nextAt: Date.now() };
+  if (durableStore && order.sandbox === false && payment.status === 'approved') {
+    for (const [field] of orderEmails) {
+      if (field === 'confirmationEmail' || !wasApproved) order[field] ??= { attempts: 0, nextAt: Date.now() };
+    }
   }
   Object.assign(order, normalizeAdminOrder(order));
   return true;
 }
 
-let sendingConfirmation = false;
-async function deliverQueuedConfirmation() {
-  if (sendingConfirmation) return;
-  sendingConfirmation = true;
+let sendingOrderEmails = false;
+async function deliverQueuedOrderEmails() {
+  if (sendingOrderEmails) return;
+  sendingOrderEmails = true;
   try {
-    const order = (await orders()).find(order => order.paymentStatus === 'approved' && order.confirmationEmail
-      && !order.confirmationEmail.sentAt && order.confirmationEmail.attempts < 8 && order.confirmationEmail.nextAt <= Date.now());
-    if (!order) return;
-    try {
-      await sendOrderConfirmation(order);
-      await updateOrder(order.id, current => {
-        current.confirmationEmail.sentAt = new Date().toISOString();
-        return true;
+    const approved = (await orders()).filter(order => order.paymentStatus === 'approved');
+    for (const [field, send] of orderEmails) {
+      const order = approved.find(order => {
+        const entry = order[field];
+        return entry && !entry.sentAt && entry.attempts < 8 && entry.nextAt <= Date.now();
       });
-    } catch {
+      if (!order) continue;
+      let sent = false;
+      try {
+        await send(order);
+        sent = true;
+      } catch {
+        console.warn('Envio de e-mail de pedido falhou. Uma nova tentativa foi programada.');
+      }
       await updateOrder(order.id, current => {
-        const entry = current.confirmationEmail;
-        entry.attempts++;
-        entry.nextAt = Date.now() + 60000 * 2 ** (entry.attempts - 1);
+        const entry = current[field];
+        if (entry.sentAt) return false;
+        if (sent) entry.sentAt = new Date().toISOString();
+        else {
+          entry.attempts++;
+          entry.nextAt = Date.now() + 60000 * 2 ** (entry.attempts - 1);
+        }
         return true;
       });
     }
   } catch {
-    console.error('Fila de confirmações de pedido indisponível.');
+    console.error('Fila de e-mails de pedido indisponível.');
   } finally {
-    sendingConfirmation = false;
+    sendingOrderEmails = false;
   }
 }
 
 function orderView(order) {
-  const { checkoutKey, checkoutFingerprint, checkout, confirmationEmail, ...visible } = normalizeAdminOrder(order);
+  const { checkoutKey, checkoutFingerprint, checkout, confirmationEmail, saleNotificationEmail, ...visible } = normalizeAdminOrder(order);
   return {
     ...visible,
     paymentVerified: Boolean(visible.paymentUpdatedAt),
@@ -1063,6 +1075,6 @@ app.get('*', (req, res) => {
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
-if (sendOrderConfirmation && durableStore) setInterval(deliverQueuedConfirmation, 30000).unref();
+if (orderEmails.length && durableStore) setInterval(deliverQueuedOrderEmails, 30000).unref();
 
 app.listen(PORT, () => console.log(`🚀 Artize rodando em ${BASE_URL}`));

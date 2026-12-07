@@ -165,3 +165,7 @@ O cliente pode montar a prévia como visitante e precisa entrar para enviar o ar
 4. Confira `storeData.backend` em `/api/health`, valide sessões, pedidos antigos, preço, cupom, prazo e download de arte. Reinicie o serviço e repita a conferência antes de ativar a cobrança real. Use o banco como fonte oficial após a troca. Reverter ao backend local requer antes exportar as escritas feitas depois da migração.
 
 A primeira versão guarda as artes privadas sanitizadas em uma tabela separada no Neon para preservar os arquivos entre deploys sem exigir outro serviço. Monitore a cota conforme o volume de imagens cresce. As coleções de dados operacionais usam JSONB com controle de revisão para impedir que gravações simultâneas sobrescrevam umas às outras. As variáveis de ambiente e os segredos continuam gerenciados no Render.
+
+## Aviso interno de venda
+
+Para receber um aviso separado da confirmação do cliente, configure `STORE_SALES_EMAIL_TO` no Render com a caixa da loja. Os dois envios usam `RESEND_API_KEY`, `STORE_EMAIL_FROM` com domínio verificado no Resend e `BASE_URL` HTTPS. O aviso interno entra na fila durável ao aprovar um novo pagamento real e inclui os dados do pedido e da entrega. Artes privadas são consultadas no painel autenticado.
