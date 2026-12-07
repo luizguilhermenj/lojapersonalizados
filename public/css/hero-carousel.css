@@ -70,7 +70,7 @@
 .catalog-page:focus-visible {outline:2px solid #fff;outline-offset:-2px}
 .catalog-navigation {display:flex;justify-content:center;align-items:center;gap:8px;min-width:0}
 .catalog-navigation select {max-width:100%;min-width:0;font:inherit;font-size:.75rem;padding:5px;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:6px}
-.catalog-navigation a {font-size:.72rem;font-weight:700;color:inherit;white-space:nowrap}
+.catalog-navigation a {display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;border-radius:6px;font-size:.75rem;font-weight:700;color:#172033;background:#fff;white-space:nowrap}
 .hero-carousel[data-hero-catalog] .hero-controls {grid-template-columns:44px minmax(0,1fr) 44px 44px;padding-inline:2px}
 @media(min-width:48rem) {
   .hero-carousel[data-hero-catalog] {height:510px}
@@ -206,9 +206,12 @@
   justify-content:center;
   justify-self:center;
   gap:6px;
-  min-height:32px;
+  min-height:44px;
   margin-block-start:-16px;
-  color:var(--store-page-text,var(--text));
+  padding-inline:10px;
+  border-radius:6px;
+  color:#172033;
+  background:#fff;
   font-size:.78rem;
   font-weight:600;
   text-decoration:underline;

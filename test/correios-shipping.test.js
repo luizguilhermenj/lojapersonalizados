@@ -35,7 +35,7 @@ test('mede caixa externa, inclui tara e separa volumes sem exceder capacidade', 
 test('consulta lotes, descarta serviço incompleto, reaproveita token e cotação', async () => {
   const calls = [];
   const env = {
-    CORREIOS_CEP_ORIGEM: '86010000', CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture',
+    CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture',
     CORREIOS_CARTAO_POSTAGEM: '123', CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
   };
   const fetcher = async (input, options) => {

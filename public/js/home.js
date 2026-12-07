@@ -1,4 +1,4 @@
-import { api } from '/js/app.js';
+import { api, escapeHtml } from '/js/app.js';
 import { initHeroCarousel } from '/js/hero-carousel.js';
 import { createArtCarousel } from '/js/art-carousel.js';
 initHeroCarousel();
@@ -11,22 +11,29 @@ const sortSelect = document.getElementById('sortSelect');
 let products = [];
 const artsRequests = new Map();
 const artCarousels = new Set();
+const artObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    artObserver.unobserve(entry.target);
+    startArtCarousel(entry.target);
+  }
+}, { rootMargin: '250px' });
 
 function productImageMarkup(product, index) {
   if (product.customizerUrl || product.slug === 'caneca-ceramica' || product.category === 'Squeezes' || product.slug === 'relogio-azulejo' || product.slug === 'camiseta') return `
-    <section class="product-art-carousel" data-product-art-carousel="${product.slug}" data-product-name="${product.name}" aria-label="Mockups de ${product.name}" aria-roledescription="carrossel">
-      <img src="${product.slug === 'caneca-ceramica' ? '/img/artes/caneca-ceramica/pascoa/pascoa-01.webp' : product.image}" alt="${product.name}" width="400" height="400" loading="lazy" decoding="async">
+    <section class="product-art-carousel" data-product-art-carousel="${escapeHtml(product.slug)}" data-product-name="${escapeHtml(product.name)}" aria-label="Mockups de ${escapeHtml(product.name)}" aria-roledescription="carrossel">
+      <img src="${product.slug === 'caneca-ceramica' ? '/img/artes/caneca-ceramica/pascoa/pascoa-01.webp' : product.image}" alt="${escapeHtml(product.name)}" width="400" height="400" loading="lazy" decoding="async">
       <div class="product-art-controls">
         <button type="button" data-art-prev aria-label="Arte anterior">‹</button>
         <button type="button" data-art-next aria-label="Próxima arte">›</button>
       </div>
     </section>`;
-  return `<img src="${product.image}" alt="${product.name}" width="400" height="400" loading="${index < 2 ? 'eager' : 'lazy'}" fetchpriority="${index === 0 && matchMedia('(max-width:47.99rem)').matches ? 'high' : 'auto'}" decoding="async">`;
+  return `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" width="400" height="400" loading="${index < 2 ? 'eager' : 'lazy'}" fetchpriority="${index === 0 && matchMedia('(max-width:47.99rem)').matches ? 'high' : 'auto'}" decoding="async">`;
 }
 
 async function startArtCarousel(element) {
   const slug = element.dataset.productArtCarousel;
-  const endpoint = slug === 'caneca-ceramica' ? '/api/caneca-ceramica-arts' : '/api/product-arts/' + slug;
+  const endpoint = slug === 'caneca-ceramica' ? '/api/caneca-ceramica-arts' : '/api/product-arts/' + encodeURIComponent(slug);
   if (!artsRequests.has(slug)) {
     artsRequests.set(slug, api(endpoint).catch(error => { artsRequests.delete(slug); throw error; }));
   }
@@ -47,15 +54,13 @@ const PRODUCT_ROUTES = {
   camiseta: '/pages/camiseta.html?categoria=natal#escolha-arte'
 };
 
-function formatBRL(value) {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-}
+const formatBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format;
 
 function renderChips() {
   const categories = ['Todos', ...new Set(products.map((p) => p.category))];
   categoryChips.setAttribute('aria-busy','false');
   categoryChips.innerHTML = categories
-    .map((category) => `<button type="button" class="chip ${category === currentCategory ? 'active' : ''}" aria-pressed="${category === currentCategory}" data-category="${category}">${category}</button>`)
+    .map((category) => `<button type="button" class="chip ${category === currentCategory ? 'active' : ''}" aria-pressed="${category === currentCategory}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`)
     .join('');
 
   categoryChips.querySelectorAll('.chip').forEach((button) => {
@@ -80,23 +85,30 @@ function sortProducts(list) {
 }
 
 function productRoute(product) {
-  if (product.customizerUrl) return product.customizerUrl;
-  if (product.category === 'Squeezes') return `/pages/squeeze.html?produto=${product.slug}#escolha-arte`;
-  return PRODUCT_ROUTES[product.slug];
+  if (product.customizerUrl) {
+    try {
+      const url = new URL(product.customizerUrl, location.origin);
+      if (url.origin === location.origin && url.pathname.startsWith('/pages/')) return url.pathname + url.search + url.hash;
+    } catch { return null; }
+  }
+  if (product.category === 'Squeezes') return `/pages/squeeze.html?produto=${encodeURIComponent(product.slug)}#escolha-arte`;
+  return Object.hasOwn(PRODUCT_ROUTES, product.slug) ? PRODUCT_ROUTES[product.slug] : null;
 }
 
 function productActionMarkup(product) {
-  return `<a class="primary-btn choose-btn" href="${productRoute(product)}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
+  return `<a class="primary-btn choose-btn" href="${escapeHtml(productRoute(product))}">${product.slug === 'camiseta' ? 'Ver estampas' : 'Quero esta'}</a>`;
 }
 
 const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function renderProducts() {
+  artObserver.disconnect();
   artCarousels.forEach(carousel => carousel.destroy());
   artCarousels.clear();
   productsGrid.setAttribute('aria-busy','false');
+  const term = fold(searchText.trim());
   let list = products.filter((product) => {
-    const haystack = `${product.name} ${product.description} ${product.category}`.toLowerCase();
-    return (currentCategory === 'Todos' || product.category === currentCategory) && fold(haystack).includes(fold(searchText.trim()));
+    const haystack = `${escapeHtml(product.name)} ${escapeHtml(product.description)} ${escapeHtml(product.category)}`.toLowerCase();
+    return (currentCategory === 'Todos' || product.category === currentCategory) && fold(haystack).includes(term);
   });
 
   list = sortProducts(list);
@@ -108,12 +120,12 @@ function renderProducts() {
         <article class="product-card">
           ${productImageMarkup(product, index)}
           <div class="product-body">
-            <h3>${product.name}</h3>
-            <p>${product.description}</p>
+            <h3>${escapeHtml(product.name)}</h3>
+            <p>${escapeHtml(product.description)}</p>
             <div class="product-footer">
               <div>
                 <div class="price">${product.price == null ? 'Preço sob consulta' : formatBRL(product.price)}</div>
-                <div class="meta">${product.category} • ${product.meta}</div>
+                <div class="meta">${escapeHtml(product.category)} • ${escapeHtml(product.meta)}</div>
               </div>
             </div>
             <div class="actions-row single-action">
@@ -124,7 +136,7 @@ function renderProducts() {
     )
     .join('') || '<div class="empty-state"><h3>Nenhum presente encontrado</h3><p>Tente outro termo ou selecione outra categoria.</p><button class="ghost-btn" id="clearProductFilters" type="button">Limpar filtros</button></div>';
   document.getElementById('clearProductFilters')?.addEventListener('click', () => {currentCategory='Todos';searchText='';globalSearch.value='';renderChips();renderProducts();});
-  productsGrid.querySelectorAll('[data-product-art-carousel]').forEach(startArtCarousel);
+  productsGrid.querySelectorAll('[data-product-art-carousel]').forEach(element => artObserver.observe(element));
 }
 
 async function init() {
@@ -141,9 +153,13 @@ globalSearch?.addEventListener('input', (event) => {
 
 sortSelect?.addEventListener('change', renderProducts);
 
-init().catch((error) => {
+init().catch(() => {
   productsGrid.setAttribute('aria-busy','false');
   categoryChips.setAttribute('aria-busy','false');
   document.getElementById('productResults').textContent='Não foi possível carregar o catálogo.';
-  productsGrid.innerHTML = `<p class="feedback error">${error.message}</p>`;
+  const retry = document.createElement('button');
+  retry.className = 'ghost-btn';
+  retry.textContent = 'Recarregar catálogo';
+  retry.addEventListener('click', () => location.reload());
+  productsGrid.replaceChildren(retry);
 });

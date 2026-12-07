@@ -16,6 +16,12 @@ let quote;
 let selectedShipping;
 let quoteRevision = 0;
 let openingCheckout = false;
+const returnDraftKey = 'artize_cart_login_draft';
+
+function goToLogin() {
+  sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id }));
+  location.assign(loginPath('/pages/carrinho.html'));
+}
 
 function showMessage(message, style = '') {
   feedback.className = `feedback ${style}`;
@@ -68,7 +74,7 @@ function renderCart() {
           <button class="decrease" data-action="decrease" aria-label="Diminuir quantidade" type="button" data-key="${key}">−</button>
           <span>${item.quantity}</span>
           <button class="increase" data-action="increase" aria-label="Aumentar quantidade" type="button" data-key="${key}">+</button>
-          <button class="ghost-btn" data-action="remove" type="button" data-key="${key}">Remover</button>
+          <button class="ghost-btn remove" data-action="remove" type="button" data-key="${key}">Remover</button>
         </div>
       </div><strong>${BRL.format(item.price * item.quantity)}</strong>
     </article>`;
@@ -91,6 +97,8 @@ cartItems.addEventListener('click', event => {
   }
 });
 cep.addEventListener('input', () => {
+  const digits = cep.value.replace(/\D/g, '').slice(0, 8);
+  cep.value = digits.length > 5 ? digits.slice(0, 5) + '-' + digits.slice(5) : digits;
   invalidateQuote();
   showMessage('');
 });
@@ -104,7 +112,7 @@ function requestItems(cart) {
   return cart.map(({ productId, quantity, variationId }) => ({ productId, quantity, variationId }));
 }
 
-quoteButton.addEventListener('click', async () => {
+async function calculateQuote(preferredShippingId) {
   if (openingCheckout) return;
   invalidateQuote();
   const revision = quoteRevision;
@@ -122,16 +130,22 @@ quoteButton.addEventListener('click', async () => {
       <div><strong>${escapeHtml(option.label)} · ${BRL.format(option.price)}</strong>
       <small>${escapeHtml(option.regionLabel)} • até ${option.days} dias úteis</small></div>
     </label>`).join('');
-    if (result.options.length === 1) {
-      selectedShipping = result.options[0];
-      options.querySelector('input').checked = true;
-      options.querySelector('label').classList.add('active');
+    selectedShipping = result.options.length === 1 ? result.options[0]
+      : result.options.find(option => option.id === preferredShippingId);
+    if (selectedShipping) {
+      const input = [...options.querySelectorAll('input')].find(element => element.value === selectedShipping.id);
+      input.checked = true;
+      input.closest('label').classList.add('active');
     }
     updateTotals();
     showMessage(result.notice || (result.options.length === 1 ? 'Retirada disponível.' : 'Selecione uma opção de entrega ou retirada.'), result.notice ? 'info' : 'success');
   } catch (error) {
     if (revision === quoteRevision) showMessage(error.message, 'error');
   }
+}
+quoteButton.addEventListener('click', () => calculateQuote());
+cep.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !quoteButton.disabled) calculateQuote();
 });
 
 options.addEventListener('change', event => {
@@ -145,7 +159,7 @@ checkout.addEventListener('click', async () => {
   if (openingCheckout) return;
   const session = getSession();
   if (!session) {
-    location.assign(loginPath('/pages/carrinho.html'));
+    goToLogin();
     return;
   }
   const cart = readCart();
@@ -179,7 +193,7 @@ checkout.addEventListener('click', async () => {
     if (!url) throw new Error('O endereço do Mercado Pago está indisponível.');
     location.assign(url);
   } catch (error) {
-    if (error.status === 401) location.assign(loginPath('/pages/carrinho.html'));
+    if (error.status === 401) goToLogin();
     else {
       if (error.status === 409 && ['quote_changed', 'attempt_changed'].includes(error.code)) {
         if (error.code === 'attempt_changed') sessionStorage.removeItem(`artize_checkout_attempt:${session.user.id}`);
@@ -194,3 +208,12 @@ checkout.addEventListener('click', async () => {
 });
 
 renderCart();
+const returnDraft = sessionStorage.getItem(returnDraftKey);
+if (returnDraft && getSession()) {
+  sessionStorage.removeItem(returnDraftKey);
+  try {
+    const saved = JSON.parse(returnDraft);
+    cep.value = typeof saved?.cep === 'string' ? saved.cep : '';
+    if (readCart().length && (cep.value || saved?.shippingId)) calculateQuote(saved.shippingId);
+  } catch { /* A damaged draft doesn't prevent shopping. */ }
+}

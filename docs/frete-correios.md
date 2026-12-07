@@ -5,7 +5,7 @@ Os Correios consideram os CEPs, o peso e as dimensões externas do pacote. A API
 ## Configuração da loja
 
 1. Habilite as APIs Preço e Prazo no contrato e obtenha o usuário, o código de acesso do CWS e o cartão de postagem. Configure `CORREIOS_USUARIO`, `CORREIOS_CODIGO_ACESSO` e `CORREIOS_CARTAO_POSTAGEM` no gerenciador de segredos do servidor. [API Token](https://www.correios.com.br/atendimento/developers/manuais/manual-uso-da-api-token)
-2. Configure `CORREIOS_CEP_ORIGEM` com os oito dígitos do endereço de postagem e `CORREIOS_PAC` e/ou `CORREIOS_SEDEX` com os códigos de cinco dígitos habilitados no cartão. Para testar com o contrato replicado em homologação, configure `CORREIOS_HOMOLOGACAO=true`. [API Meu Contrato](https://www.correios.com.br/atendimento/developers/manuais/manual-api-meu-contrato)
+2. A postagem usa o CEP fixo 86041-346. Configure `CORREIOS_PAC` e/ou `CORREIOS_SEDEX` com os códigos de cinco dígitos habilitados no cartão. Para testar com o contrato replicado em homologação, configure `CORREIOS_HOMOLOGACAO=true`. [API Meu Contrato](https://www.correios.com.br/atendimento/developers/manuais/manual-api-meu-contrato)
 3. Configure `CORREIOS_EMBALAGENS_FILE` com o caminho de um arquivo JSON privado no servidor. Cadastre no arquivo cada SKU vendável com o peso e as medidas de uma unidade já protegida, incluindo a embalagem individual e o material que viajam com ela. Cadastre as caixas disponíveis com dimensões internas úteis, dimensões externas e tara, incluindo o enchimento adicional que for necessário. Use centímetros e gramas inteiros, arredondando para cima na medição.
 
 O exemplo serve para documentar o formato. Substitua os valores pelas medidas da loja antes de habilitar entrega.

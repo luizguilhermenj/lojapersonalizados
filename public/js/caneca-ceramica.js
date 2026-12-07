@@ -12,11 +12,7 @@ const totalArtsLabel = document.getElementById('totalArtsLabel');
 const mobileArtName = document.getElementById('mobileArtName');
 const customizerFeedback = document.getElementById('customizerFeedback');
 
-let baseProduct = {
-  id: 'caneca-ceramica',
-  name: 'Caneca de Cerâmica',
-  price: 34.9
-};
+let baseProduct;
 
 let THEMES = ART_CATEGORIES;
 const categoryPath = (category, subcategory = 'todos') => pathForCategory(category, subcategory, THEMES);
@@ -80,7 +76,7 @@ function syncSelectedArt() {
   const emptyPreview = document.getElementById('previewEmpty');
   emptyPreview.hidden = Boolean(selectedArt);
   document.getElementById('previewEmptyCategory').textContent = categoryPath(currentTheme, currentSubcategory);
-  document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = !selectedArt);
+  document.querySelectorAll('[data-add-art]').forEach(button => button.disabled = !selectedArt || baseProduct?.price == null);
   if (!selectedArt) {
     selectedMockup?.removeAttribute('src');
     if (mobileArtName) mobileArtName.textContent = 'Nenhuma arte disponível';
@@ -217,13 +213,13 @@ const clockPage = document.body.hasAttribute('data-clock-page');
 const customProductPage = document.body.hasAttribute('data-custom-product-page');
 const productGallery = customProductPage || shirtPage || clockPage || document.body.hasAttribute('data-squeeze-page');
 const galleryCategory = shirtPage ? 'Camisetas' : clockPage ? 'Relógios' : 'Squeezes';
-const productSlug = shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || (customProductPage ? '' : 'squeeze-aluminio');
+const productSlug = !productGallery ? 'caneca-ceramica' : shirtPage ? 'camiseta' : clockPage ? 'relogio-azulejo' : initialFilters.get('produto') || (customProductPage ? '' : 'squeeze-aluminio');
 
 async function loadGalleryProduct() {
   const response = await fetch('/api/products');
   if (!response.ok) throw new Error('Catálogo indisponível.');
   const products = await response.json();
-  baseProduct = products.find(product => product.slug === productSlug && (customProductPage ? product.customizerUrl : clockPage || product.category === galleryCategory));
+  baseProduct = products.find(product => product.slug === productSlug && (!productGallery || (customProductPage ? product.customizerUrl : clockPage || product.category === galleryCategory)));
   if (!baseProduct) throw new Error('Modelo não encontrado.');
   const price = baseProduct.price == null ? 'Preço sob consulta' : new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'}).format(baseProduct.price);
   document.title = 'Artize | ' + baseProduct.name;
@@ -236,10 +232,10 @@ async function loadGalleryProduct() {
 
 async function loadArtes() {
   try {
-    if (productGallery) await loadGalleryProduct();
     const [response, thumbnails] = await Promise.all([
       fetch(productGallery ? '/api/product-arts/' + encodeURIComponent(productSlug) : '/api/caneca-ceramica-arts', { cache:'no-store' }),
-      productGallery ? null : fetch('/data/art-previews.json').catch(() => null)
+      productGallery ? null : fetch('/data/art-previews.json').catch(() => null),
+      loadGalleryProduct()
     ]);
     if (!response.ok) throw new Error('Falha ao carregar artes.');
     const payload = await response.json();
@@ -287,7 +283,7 @@ function addSelectedArt() {
 
   if (customizerFeedback) {
     customizerFeedback.className = added ? 'feedback success' : 'feedback error';
-    customizerFeedback.textContent = `Perfeito! ${artLabel(selectedArt)} foi adicionada ao carrinho.`;
+    customizerFeedback.textContent = added ? `${artLabel(selectedArt)} adicionada ao carrinho.` : 'Limite do carrinho atingido. Revise as quantidades.';
   }
 }
 document.querySelectorAll('[data-add-art]').forEach(button => button.addEventListener('click',addSelectedArt));

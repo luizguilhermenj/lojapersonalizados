@@ -8,6 +8,7 @@ import 'dotenv/config';
 import { createThemeStore } from './themes/store.js';
 import { themeRoutes } from './routes/themes.js';
 import express from 'express';
+import compression from 'compression';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -34,14 +35,30 @@ const FILES = {
 const ADMIN_ORDER_STATUSES = ['aguardando_pagamento', 'aguardando_processamento', 'em_producao', 'enviado', 'entregue', 'cancelado'];
 
 app.disable('x-powered-by');
+app.use(compression());
+const contentPolicy = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' https: data:", "object-src 'none'", "base-uri 'none'",
+  "frame-ancestors 'self'", "form-action 'self'"
+].join('; ');
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Content-Security-Policy', contentPolicy);
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
   next();
 });
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.get('/resultado.html', (req, res) => {
+  const params = new URLSearchParams();
+  const orderId = req.query.order_id;
+  const paymentId = req.query.payment_id || req.query.collection_id;
+  if (typeof orderId === 'string' && /^[a-f0-9-]{36}$/i.test(orderId)) params.set('order_id', orderId);
+  if (typeof paymentId === 'string' && /^\d{1,24}$/.test(paymentId)) params.set('payment_id', paymentId);
+  const query = params.toString();
+  res.redirect(302, '/pages/resultado.html' + (query ? '?' + query : ''));
+});
 app.use(express.static(PUBLIC_DIR, {
   setHeaders(res, file) {
     // Recursos sem hash: imagens podem ser reutilizadas; documentos e código revalidam.
@@ -460,7 +477,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, envConfigured: Boolean
   artsSync: durableArts ? artCatalog.operationalStatus() : { state:'local' } }));
 const productArts = readJson(path.join(DATA_DIR, 'product-arts.json'));
 
-app.get('/api/products', (req, res) => res.json(products()));
+app.get('/api/products', (req, res) => res.set('Cache-Control', 'public, max-age=60').json(products()));
 const baseArtFile = path.join(PUBLIC_DIR, 'data', 'caneca-ceramica-artes.json');
 const durableArts = Boolean(String(process.env.DATABASE_URL || '').trim());
 const artCatalog = durableArts ? createDurableCatalog({
@@ -507,23 +524,31 @@ if (durableArts) {
     if (result) console.log(`Catálogo de artes salvo no Neon: ${result.total} artes.`);
   }).catch(() => console.error('Importação inicial de artes não concluída. Consulte o painel administrativo para tentar novamente.'));
 }
-const authAttempts = new Map();
-function limitAuth(req, res, next) {
-  const now = Date.now();
-  const key = req.ip;
-  if (authAttempts.size >= 10000) {
-    for (const [ip, entry] of authAttempts) if (entry.until <= now) authAttempts.delete(ip);
-    if (authAttempts.size >= 10000 && !authAttempts.has(key)) return res.sendStatus(429);
-  }
-  let entry = authAttempts.get(key);
-  if (!entry || entry.until <= now) {
-    entry = { count: 0, until: now + 600000 };
-    authAttempts.set(key, entry);
-  }
-  if (++entry.count > 30) return res.status(429).set('Retry-After', String(Math.ceil((entry.until - now) / 1000)))
-    .json({ error: 'Muitas tentativas. Aguarde alguns minutos.' });
-  next();
+function rateLimit(maximum, windowMs, keyForRequest) {
+  const attempts = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = keyForRequest(req);
+    if (attempts.size >= 10000) {
+      for (const [id, entry] of attempts) if (entry.until <= now) attempts.delete(id);
+      if (attempts.size >= 10000 && !attempts.has(key)) {
+        return res.status(429).set('Retry-After', '60').json({ error: 'Muitas solicitações. Tente novamente mais tarde.' });
+      }
+    }
+    let entry = attempts.get(key);
+    if (!entry || entry.until <= now) {
+      entry = { count: 0, until: now + windowMs };
+      attempts.set(key, entry);
+    }
+    if (++entry.count > maximum) return res.status(429).set('Retry-After', String(Math.ceil((entry.until - now) / 1000)))
+      .json({ error: 'Muitas solicitações. Tente novamente em instantes.' });
+    next();
+  };
 }
+const limitAuth = rateLimit(30, 600000, req => req.ip);
+const limitQuotes = rateLimit(30, 60000, req => req.ip);
+const limitCheckout = rateLimit(12, 60000, req => req.user.id);
+const limitPaymentSync = rateLimit(15, 60000, req => req.user.id);
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 
 app.post('/api/auth/register', limitAuth, (req, res) => {
@@ -560,7 +585,7 @@ app.post('/api/auth/logout', auth, (req, res) => {
   res.sendStatus(204);
 });
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
-app.post('/api/shipping/quote', async (req, res, next) => {
+app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
   try {
     const { cep, items } = req.body || {};
     const cart = validateCart(items);
@@ -646,7 +671,7 @@ async function resolveOrderItems(cart) {
   }));
 }
 
-app.post('/api/checkout/create-preference', auth, async (req, res) => {
+app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res) => {
   try {
     const { items, shipping, shippingId = shipping?.id, cep, address, quotedTotal } = req.body || {};
     const key = req.get('Idempotency-Key');
@@ -731,7 +756,7 @@ app.get('/api/orders/my', auth, (req, res) => {
   res.json(orders().filter(order => order.customer.id === req.user.id).map(orderView));
 });
 app.get('/api/orders/:id', auth, ownOrder, (req, res) => res.json(orderView(req.order)));
-app.post('/api/orders/:id/sync-payment', auth, ownOrder, async (req, res) => {
+app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, async (req, res) => {
   const { paymentId } = req.body || {};
   if (paymentId != null && !validPaymentId(paymentId)) return res.status(400).json({ error: 'Identificador de pagamento inválido.' });
   try {
@@ -745,9 +770,15 @@ app.get('/api/admin/orders', auth, adminOnly, (req, res) => {
   const selectedStatus = String(req.query.status || 'todos');
   const normalized = orders().map(orderView);
   const filtered = selectedStatus === 'todos' ? normalized : normalized.filter(order => order.orderStatus === selectedStatus);
-  res.json({ statuses: ADMIN_ORDER_STATUSES, orders: filtered, totalOrders: normalized.length });
+  const approved = normalized.filter(order => order.paymentStatus === 'approved' && order.paymentVerified);
+  const summary = {
+    total: normalized.length, approved: approved.length,
+    inProduction: normalized.filter(order => order.orderStatus === 'em_producao').length,
+    gross: approved.reduce((cents, order) => cents + Math.round(order.total * 100), 0) / 100
+  };
+  res.json({ statuses: ADMIN_ORDER_STATUSES, orders: filtered, totalOrders: normalized.length, summary });
 });
-app.post('/api/admin/orders/:id/sync-payment', auth, adminOnly, async (req, res) => {
+app.post('/api/admin/orders/:id/sync-payment', auth, adminOnly, limitPaymentSync, async (req, res) => {
   const order = orders().find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
   try {

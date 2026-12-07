@@ -12,6 +12,7 @@ const ackBtn=document.getElementById('ackNewSaleBtn');
 const notificationModal=createModal(modal,ackBtn);
 const statuses=['todos','aguardando_pagamento','aguardando_processamento','em_producao','enviado','entregue','cancelado'];
 let currentFilter='todos';
+let renderRevision = 0;
 
 function formatBRL(v){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0)}
 function formatStatus(status){return String(status||'').replaceAll('_',' ')}
@@ -42,16 +43,17 @@ async function render(){
   const session=getSession();
   if(!session){location.href='/pages/login.html'; return;}
   if(session.user?.role!=='admin'){location.href='/pages/pedidos.html'; return;}
+  const revision = ++renderRevision;
   try{
     const query=currentFilter==='todos'?'':`?status=${encodeURIComponent(currentFilter)}`;
     const data=await api(`/api/admin/orders${query}`);
-    const allData=currentFilter==='todos'?data.orders:(await api('/api/admin/orders')).orders;
-    const approvedOrders=allData.filter(o=>o.paymentStatus==='approved'&&o.paymentVerified);
+    if (revision !== renderRevision) return;
+    const { total, approved, inProduction, gross } = data.summary;
     adminSummary.innerHTML=`
-      <div class="tile"><strong>${allData.length}</strong><span>Pedidos totais</span></div>
-      <div class="tile"><strong>${approvedOrders.length}</strong><span>Vendas registradas</span></div>
-      <div class="tile"><strong>${allData.filter(o=>o.orderStatus==='em_producao').length}</strong><span>Em produção</span></div>
-      <div class="tile"><strong>${formatBRL(approvedOrders.reduce((s,o)=>s+(o.total||0),0))}</strong><span>Faturamento bruto</span></div>`;
+      <div class="tile"><strong>${total}</strong><span>Pedidos totais</span></div>
+      <div class="tile"><strong>${approved}</strong><span>Vendas registradas</span></div>
+      <div class="tile"><strong>${inProduction}</strong><span>Em produção</span></div>
+      <div class="tile"><strong>${formatBRL(gross)}</strong><span>Faturamento bruto</span></div>`;
 
     if(!data.orders.length){
       adminOrders.innerHTML='<article class="empty-state"><strong>Nenhum pedido neste filtro.</strong><span>Troque o status acima ou aguarde novas vendas.</span></article>';
@@ -95,6 +97,8 @@ async function render(){
     });
   }catch(err){
     feedback.className='feedback error';
+    if (revision !== renderRevision) return;
+    if (err.status === 401) return location.assign('/pages/login.html');
     feedback.textContent=err.message;
   }
 }

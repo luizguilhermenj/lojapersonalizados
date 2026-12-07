@@ -86,7 +86,8 @@ try {
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme.id} overflow at ${width}`);
    assert(await page.locator('[data-hero-carousel]').isVisible());assert.equal(await page.locator('[data-hero-carousel]').getAttribute('data-hero-theme'),theme.id);
    if (theme.campaign) {
-    const contrast = await page.locator('.hero-slide[aria-hidden="false"] [data-hero-action]').evaluate(el=> {
+    // Slide links contain images. Check contrast on the visible PDF text link.
+    const contrast = await page.locator('.catalog-navigation a:visible, .hero-catalog-link:visible').evaluate(el=> {
       const rgb = s => (s.match(/[\d.]+/g)||[]).slice(0,3).map(Number).map(c=>{const v=c/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
       const luminance = s => {const c=rgb(s);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
       const style=getComputedStyle(el);const a=luminance(style.color);const b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
@@ -162,7 +163,7 @@ try {
  assert.deepEqual((await json('/api/products')).data,catalogBefore);
  console.log('PASS catalog unchanged / cart storage / shipping / checkout auth and empty-cart guard (no payment)');
  await page.goto(base+'/pages/admin.html');
- await page.getByRole('button',{name:'Restaurar tema padrão'}).click();
+ await page.locator('#restoreTheme').click();
  await page.waitForFunction(()=>document.getElementById('themeFeedback').textContent.includes('Tema ativado com sucesso'));
  await stop();await start();assert.equal((await json('/api/theme')).data.theme.id,'artize');
  await page.goto(base+'/pages/home.html');await page.locator('html[data-theme="artize"]').waitFor();assert.equal(await page.locator('[data-hero-carousel]').getAttribute('data-hero-theme'),'artize');

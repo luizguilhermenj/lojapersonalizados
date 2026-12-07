@@ -45,7 +45,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
         if (url.pathname.startsWith('/preco/')) {
           return Response.json(body.parametrosProduto.map(row => {
-            if (row.psObjeto !== '500' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86010000') {
+            if (row.psObjeto !== '500' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86041346') {
               throw new Error('Incorrect parcel');
             }
             return { coProduto: row.coProduto, nuRequisicao: row.nuRequisicao, pcFinal: row.coProduto === '03298' ? '21,55' : '35,80' };
@@ -71,7 +71,7 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
       MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
       CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
       CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
-      CORREIOS_CEP_ORIGEM: '86010000', CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
+      CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
     }, stdio: ['ignore', 'pipe', 'pipe']
   });
   let log = '';
@@ -130,6 +130,12 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   assert.equal(providerRequests[0].body.items[1].unit_price, shipping.price);
 
   const orderUrl = `/api/orders/${checkout.orderId}`;
+  const legacyReturn = await fetch(base + '/resultado.html?order_id=' + checkout.orderId + '&status=approved', { redirect: 'manual' });
+  assert.equal(legacyReturn.headers.get('location'), '/pages/resultado.html?order_id=' + checkout.orderId);
+  const catalogResponse = await request('/api/products', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(catalogResponse.headers.get('content-encoding'), 'gzip');
+  assert.equal(catalogResponse.headers.get('cache-control'), 'public, max-age=60');
+  assert.match(catalogResponse.headers.get('content-security-policy'), /script-src 'self'/);
   assert.equal((await request(orderUrl)).status, 401);
   assert.equal((await request(orderUrl, { token: another })).status, 404);
   const mine = await request('/api/orders/my', { token }).then(r => r.json());
@@ -197,24 +203,21 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         page.on('pageerror', error => errors.push(error.message));
         await page.route(url => url.hostname === 'sandbox.mercadopago.com.br',
           route => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Checkout de teste</h1>' }));
+        await page.goto(base + '/pages/caneca-ceramica.html', { waitUntil: 'domcontentloaded' });
+        await page.locator('button[data-add-art]:visible').first().click();
         await page.goto(base + '/pages/carrinho.html');
-        await page.evaluate(async selectedArt => {
-          const { addToCart } = await import('/js/app.js');
-          addToCart({
-            productId: 'caneca-ceramica', cartKey: 'ceramica-teste', variationId: selectedArt.id,
-            name: 'Caneca de Cerâmica', variation: selectedArt.name, image: selectedArt.image, price: 34.9
-          });
-        }, art);
-        await page.reload();
+        await page.locator('.cart-item').waitFor();
+        await page.locator('#cepInput').fill('68000000');
+        await page.locator('#quoteShippingBtn').click();
+        await page.locator('input[value="pac"]').check();
         await page.locator('#checkoutBtn').click();
         await page.waitForURL('**/pages/login.html?next=*');
         await page.locator('#login-email').fill('buyer@example.test');
         await page.locator('#login-password').fill('fixture-password');
         await page.locator('#loginForm button').click();
         await page.waitForURL('**/pages/carrinho.html');
-        await page.locator('#cepInput').fill('68000-000');
-        await page.locator('#quoteShippingBtn').click();
-        await page.locator('input[value="pac"]').check();
+        assert.equal(await page.locator('#cepInput').inputValue(), '68000-000');
+        await page.locator('input[value="pac"]:checked').waitFor();
         assert.equal(await page.locator('#deliveryAddress').isVisible(), true);
         await page.locator('.increase').click();
         assert.equal(await page.locator('.shipping-option').count(), 0);
