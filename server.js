@@ -1,3 +1,4 @@
+import { artworkFile, mugPersonalization, parsePersonalization, sanitizeArtwork, storeArtwork } from './lib/personalized-art.js';
 import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
 import { createOrderConfirmation } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
@@ -33,6 +34,7 @@ const DATA_DIR = path.join(__dirname, 'data');
 const STORE_DIR = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : DATA_DIR;
 const MP_WEBHOOK_SECRET = process.env.MP_WEBHOOK_SECRET || '';
 const MP_SANDBOX = process.env.MP_SANDBOX === 'true';
+const ARTWORK_DIR = path.join(STORE_DIR, 'customer-art');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FILES = {
   products: path.join(DATA_DIR, 'products.json'),
@@ -48,7 +50,7 @@ app.disable('x-powered-by');
 app.use(compression());
 const contentPolicy = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' https: data:", "object-src 'none'", "base-uri 'none'",
+  "img-src 'self' https: data: blob:", "object-src 'none'", "base-uri 'none'",
   "frame-ancestors 'self'", "form-action 'self'"
 ].join('; ');
 app.use((req, res, next) => {
@@ -241,7 +243,9 @@ function validateCart(items) {
     if (item.variationId != null && (typeof item.variationId !== 'string' || item.variationId.length > 200)) {
       throw new CheckoutError('Arte inválida.');
     }
-    return { product, quantity: item.quantity, variationId: item.variationId };
+    const personalization = item.personalization == null ? null : parsePersonalization(item.personalization, product.id, item.variationId);
+    if (item.personalization != null && !personalization) throw new CheckoutError('Personalização inválida.');
+    return { product, quantity: item.quantity, variationId: item.variationId, personalization };
   });
 }
 const correios = createCorreios();
@@ -658,6 +662,36 @@ app.post('/api/auth/logout', auth, (req, res) => {
   res.sendStatus(204);
 });
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
+const limitArtwork = rateLimit(12, 600000, req => req.user.id);
+let processingArtwork = 0;
+app.post('/api/artwork', auth, limitArtwork, express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '6mb' }), async (req, res, next) => {
+  if ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && !process.env.STORE_DATA_DIR) {
+    return res.status(503).json({ error: 'O armazenamento de artes está indisponível.' });
+  }
+  if (processingArtwork >= 4) return res.status(429).json({ error: 'Muitos arquivos em processamento. Tente novamente.' });
+  processingArtwork++;
+  try {
+    const type = req.get('Content-Type')?.split(';')[0].toLowerCase();
+    const sanitized = await sanitizeArtwork(req.body, type);
+    if (!sanitized) return res.status(400).json({ error: 'Envie uma imagem PNG, JPEG ou WebP válida, de até 6 MB e 25 megapixels.' });
+    const id = crypto.randomUUID();
+    await storeArtwork(artworkFile(ARTWORK_DIR, req.user.id, id), sanitized);
+    res.status(201).json({ id });
+  } catch (error) {
+    next(error);
+  } finally {
+    processingArtwork--;
+  }
+});
+app.get('/api/orders/:id/artwork/:artworkId', auth, (req, res) => {
+  const order = orders().find(entry => entry.id === req.params.id
+    && (entry.customer.id === req.user.id || req.user.role === 'admin'));
+  const id = req.params.artworkId.toLowerCase();
+  const artwork = order?.items.find(item => item.personalization?.uploadId === id);
+  const file = artwork && artworkFile(ARTWORK_DIR, order.customer.id, id);
+  if (!file || !fs.existsSync(file)) return res.status(404).json({ error: 'Arquivo não encontrado.' });
+  res.download(file, 'arte-personalizada.png');
+});
 app.post('/api/shipping/quote', limitQuotes, async (req, res, next) => {
   try {
     const { cep, items, coupon } = req.body || {};
@@ -728,11 +762,14 @@ async function createPreference(order) {
   return { orderId: order.id, checkoutUrl, ...checkout };
 }
 
-async function resolveOrderItems(cart) {
+async function resolveOrderItems(cart, ownerId) {
   const artLists = new Map();
-  return Promise.all(cart.map(async ({ product, quantity, variationId }) => {
-    const needsArt = variationId || ['caneca-ceramica', 'camiseta', 'relogio-azulejo'].includes(product.id)
-      || product.category === 'Squeezes' || Object.hasOwn(productArts, product.id);
+  return Promise.all(cart.map(async ({ product, quantity, variationId, personalization }) => {
+    if (personalization && !fs.existsSync(artworkFile(ARTWORK_DIR, ownerId, personalization.uploadId))) {
+      throw new CheckoutError('Arquivo da personalização indisponível. Envie a imagem novamente na página da caneca.');
+    }
+    const needsArt = personalization?.mode !== 'own' && (variationId || ['caneca-ceramica', 'camiseta', 'relogio-azulejo'].includes(product.id)
+      || product.category === 'Squeezes' || Object.hasOwn(productArts, product.id));
     if (needsArt && !artLists.has(product.id)) artLists.set(product.id, listProductArts(product.id));
     const collection = needsArt ? await artLists.get(product.id) : null;
     const art = variationId ? collection?.find(entry => entry.id === variationId) : null;
@@ -740,9 +777,11 @@ async function resolveOrderItems(cart) {
       throw new CheckoutError(`Escolha uma arte válida para ${product.name}.`);
     }
     return {
-      productId: product.id, name: art ? `${product.name} • ${art.name}` : product.name,
+      productId: product.id,
+      name: [product.name, art?.name, personalization && (art ? 'Foto personalizada' : 'Arte própria')].filter(Boolean).join(' • '),
       quantity, unitPrice: product.price, image: art?.image ?? product.image,
-      ...(art && { variationId: art.id })
+      ...(art && { variationId: art.id }),
+      ...(personalization && { personalization })
     };
   }));
 }
@@ -792,12 +831,12 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, async (req, res
       return res.status(409).json({ code: 'quote_changed', error: 'O total mudou. Calcule o frete novamente antes de pagar.' });
     }
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
-      cart.map(item => [item.product.id, item.quantity, item.variationId || null]),
+      cart.map(item => [item.product.id, item.quantity, item.variationId || null, ...(item.personalization ? [item.personalization] : [])]),
       shippingId, selected.id === 'pickup' ? null : quote.cep, delivery, ...(promotion ? [promotion.code] : [])
     ])).digest('hex');
     let order = orders().find(item => item.customer.id === req.user.id && item.checkoutKey === key);
     if (!order) {
-      const orderItems = await resolveOrderItems(cart);
+      const orderItems = await resolveOrderItems(cart, req.user.id);
       const all = orders();
       order = all.find(item => item.customer.id === req.user.id && item.checkoutKey === key);
       if (!order) {

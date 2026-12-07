@@ -34,3 +34,16 @@
 #artPurchaseTotal {margin:0;font-weight:750}
 .art-purchase-notice:not(:empty) {position:fixed;z-index:51;bottom:calc(16px + env(safe-area-inset-bottom, 0px));left:16px;max-width:calc(100% - 113px);margin:0;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .art-purchase-notice:empty {display:none}
+
+.art-dialog-stage {position:relative;width:min(100%,47dvh);aspect-ratio:1;margin:8px auto}
+.art-dialog-stage .art-dialog-image,.mug-preview-base {width:100%;height:100%;margin:0;object-fit:contain}
+.mug-preview-base,.art-dialog-stage[data-personalization="own"] .art-dialog-image {display:none}
+.art-dialog-stage[data-personalization="own"] .mug-preview-base {display:block}
+.art-overlay-area {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.art-dialog-stage[data-personalization="own"] .art-overlay-area {inset:29% 33% 25% 20%;border-radius:0 0 9% 9%}
+.art-dialog-overlay {position:absolute;left:var(--art-x);top:var(--art-y);width:var(--art-size);height:auto;aspect-ratio:1;object-fit:contain;transform:translate(-50%,-50%)}
+.art-dialog-stage[data-personalization="face"] .art-dialog-overlay {border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #ffffffb0}
+#mugArtEditor fieldset {min-width:0;margin:0;border:1px solid var(--line);border-radius:12px}
+#mugArtEditor label {display:grid;gap:4px;font-size:.875rem}
+#mugArtEditor > label {display:flex;align-items:center;gap:8px}
+#mugArtEditor input:not([type="checkbox"]) {width:100%}

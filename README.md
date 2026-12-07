@@ -70,7 +70,7 @@ Detalhes, validação e limites: [sincronização durável](docs/artes-neon.md).
 
 ### Histórico: implementação inicial por JSON (substituída no Render)
 
-Requer Node.js 20+ e as variáveis de ambiente `CLOUDINARY_CLOUD_NAME=etoqnuvw`,
+Requer Node.js 20.9+ e as variáveis de ambiente `CLOUDINARY_CLOUD_NAME=etoqnuvw`,
 `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET`, com acesso de leitura à Admin API.
 Configure-as no ambiente do backend; nunca envie segredos ao frontend ou ao Git.
 O `.env.example` contém somente os nomes e valores públicos de referência.
@@ -149,3 +149,9 @@ As artes de relógios e squeezes usam o índice público incluído no deploy. Ao
 ### Preços e cupons
 
 Em **Admin → Preços e cupons**, salve o preço de cada produto e crie ou edite cupons ativos. O cupom pode ser percentual (1 a 99%) ou um valor fixo em reais. Cada pedido aceita um cupom sobre os produtos. O frete continua com o valor cotado e o checkout exige um saldo positivo em cada unidade. Preços e cupons são salvos em `commerce.json` no diretório privado da loja. Inclua esse arquivo e `production-days.json` nos backups quando existirem. Alterações valem para novas compras. Os pedidos preservam o preço e o desconto confirmados.
+
+### Personalização de canecas com imagem enviada
+
+Caneca de Cerâmica e Caneca Chopp oferecem **Personalizar com minha arte**, além de **Adicionar um rosto à arte** no pop-up de compra de uma estampa. A prévia na página permite ajustar posição e tamanho. É uma simulação visual, e a produção recebe a imagem tratada, a referência da estampa (quando houver) e os ajustes registrados no pedido.
+
+O cliente pode montar a prévia como visitante e precisa entrar para enviar o arquivo e adicionar ao carrinho. São aceitos JPG, PNG e WebP estáticos, de até 6 MB e 25 megapixels. O servidor reprocessa a imagem para PNG sem metadados, com até 2400 px por lado. Os arquivos ficam privados em `customer-art/` dentro de `STORE_DATA_DIR`. Após o pedido, somente o comprador e a administração podem baixar o arquivo. Inclua esse diretório no backup da loja. No Render, habilite armazenamento persistente para receber arquivos em produção. Em sandbox, o upload pode ser testado em armazenamento temporário.

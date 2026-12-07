@@ -132,7 +132,7 @@ window.addEventListener('pageshow', event => {
 });
 
 function requestItems(cart) {
-  return cart.map(({ productId, quantity, variationId }) => ({ productId, quantity, variationId }));
+  return cart.map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
 }
 
 async function calculateQuote(preferredShippingId = selectedShipping?.id, requestedCoupon = appliedCoupon) {

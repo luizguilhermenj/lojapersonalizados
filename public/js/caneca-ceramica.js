@@ -1,4 +1,5 @@
-import { addToCart } from '/js/app.js';
+import { canCustomizeMug, createArtworkEditor } from '/js/mug-artwork.js';
+import { addToCart, getSession } from '/js/app.js';
 import { ART_CATEGORIES, buildCategories, filterArts, categoryPath as pathForCategory } from '/js/art-categories.js';
 
 const artGrid = document.getElementById('artGrid');
@@ -17,8 +18,19 @@ artDialog.innerHTML = `
     <h2 id="artDialogTitle"></h2>
     <button class="ghost-btn" type="button" data-close-art aria-label="Fechar" autofocus>×</button>
   </div>
-  <img class="art-dialog-image" alt="" width="800" height="800">
+  <div class="art-dialog-stage">
+    <img class="art-dialog-image" alt="" width="800" height="800">
+    <svg class="mug-preview-base" viewBox="0 0 400 400" role="img" aria-label="Caneca ilustrada para prévia">
+      <rect width="400" height="400" rx="22" fill="#ede8e0"/>
+      <ellipse cx="187" cy="317" rx="128" ry="16" fill="#d4cabd"/>
+      <path d="M265 127h22a43 43 0 0 1 0 86h-22" fill="none" stroke="#fff" stroke-width="23"/>
+      <path d="M75 102h196v166c0 25-18 42-45 42H121c-28 0-46-17-46-42z" fill="#fff" stroke="#c6bcb0" stroke-width="3"/>
+      <ellipse cx="173" cy="102" rx="98" ry="22" fill="#e6e0d8" stroke="white" stroke-width="5"/>
+    </svg>
+    <div class="art-overlay-area"><img class="art-dialog-overlay" alt="" hidden></div>
+  </div>
   <form class="stack compact" id="artPurchaseForm">
+    <div id="mugArtEditor" class="stack compact" hidden></div>
     <div class="product-quantity">
       <button class="ghost-btn" type="button" aria-label="Diminuir quantidade">−</button>
       <label>Quantidade<input type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required></label>
@@ -33,6 +45,8 @@ const purchaseForm = artDialog.querySelector('form');
 const quantityInput = purchaseForm.querySelector('input');
 const [decrease, increase] = purchaseForm.querySelectorAll('.product-quantity button');
 const dialogError = document.getElementById('artPurchaseError');
+const artworkEditor = createArtworkEditor(artDialog);
+let addingArtwork = false;
 
 function updateQuantity(value) {
   quantity = value;
@@ -52,18 +66,23 @@ function stepQuantity(step) {
 decrease.addEventListener('click', () => stepQuantity(-1));
 increase.addEventListener('click', () => stepQuantity(1));
 quantityInput.addEventListener('input', () => updateQuantity(quantityInput.valueAsNumber));
-artDialog.querySelector('[data-close-art]').addEventListener('click', () => artDialog.close());
+const closeArt = artDialog.querySelector('[data-close-art]');
+closeArt.addEventListener('click', () => artDialog.close());
+artDialog.addEventListener('cancel', event => { if (addingArtwork) event.preventDefault(); });
 
 function showArtDialog(art, purchase) {
-  if (!art || (purchase && baseProduct?.price == null)) return;
-  const keepQuantity = selectedArt?.id === art.id && Number.isInteger(quantity) && quantity >= 1 && quantity <= 100;
+  if ((!art && !canCustomizeMug(baseProduct)) || (purchase && baseProduct?.price == null)) return;
+  const keepQuantity = art && selectedArt?.id === art.id && Number.isInteger(quantity) && quantity >= 1 && quantity <= 100;
   selectedArt = art;
   syncSelectedArt();
-  document.getElementById('artDialogTitle').textContent = artLabel(art);
-  const image = artDialog.querySelector('img');
-  image.src = previews[art.id]?.preview || art.image;
-  image.alt = `${baseProduct.name} com ${artLabel(art)}`;
+  const title = art ? artLabel(art) : 'Personalize com sua arte';
+  document.getElementById('artDialogTitle').textContent = title;
+  const image = artDialog.querySelector('.art-dialog-image');
+  if (art) image.src = previews[art.id]?.preview || art.image;
+  else image.removeAttribute('src');
+  image.alt = `${baseProduct.name} com ${title}`;
   purchaseForm.hidden = !purchase;
+  artworkEditor.configure(baseProduct, purchase, !art);
   if (purchase || !keepQuantity) {
     quantityInput.value = keepQuantity ? quantity : 1;
     updateQuantity(quantityInput.valueAsNumber);
@@ -261,6 +280,12 @@ async function loadGalleryProduct() {
   if (!baseProduct) throw new Error('Modelo não encontrado.');
   document.title = 'Artize | ' + baseProduct.name;
   document.getElementById('productTitle').textContent = baseProduct.name;
+  if (canCustomizeMug(baseProduct) && baseProduct.price != null) {
+    const button = document.createElement('button');
+    Object.assign(button, { type: 'button', className: 'primary-btn', textContent: 'Personalizar com minha arte' });
+    button.addEventListener('click', () => showArtDialog(null, true));
+    document.querySelector('.customizer-section-head').append(button);
+  }
   if (baseProduct.quoteUrl) {
     const link = document.createElement('a');
     link.className = 'ghost-btn';
@@ -306,30 +331,49 @@ async function loadArtes() {
   }
 }
 
-purchaseForm.addEventListener('submit', event => {
+purchaseForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!selectedArt || !purchaseForm.reportValidity()) return;
-  const added = addToCart({
-    cartKey: `${baseProduct.id}::${selectedArt.id}`,
-    productId: baseProduct.id,
-    name: `${baseProduct.name} • ${artLabel(selectedArt)}`,
-    price: baseProduct.price,
-    image: selectedArt.image,
-    quantity,
-    variation: artLabel(selectedArt),
-    variationId: selectedArt.id,
-    baseName: baseProduct.name
-  });
-  if (!added) {
-    dialogError.textContent = 'Não foi possível adicionar. Confira o limite de 100 unidades e 50 itens diferentes no carrinho.';
+  if (addingArtwork || !purchaseForm.reportValidity()) return;
+  const submit = purchaseForm.querySelector('[type="submit"]');
+  const userId = getSession()?.user?.id;
+  const art = selectedArt;
+  const orderQuantity = quantity;
+  addingArtwork = true;
+  submit.disabled = closeArt.disabled = true;
+  try {
+    const personalization = await artworkEditor.upload();
+    if (personalization && getSession()?.user?.id !== userId) throw new Error('A conta mudou. Confira a conta e tente novamente.');
+    if (!art && !personalization) return;
+    const variation = art ? artLabel(art) : 'Arte própria';
+    const label = personalization?.mode === 'face' ? `${variation} + foto` : variation;
+    const id = personalization?.uploadId || art.id;
+    const added = addToCart({
+      cartKey: `${baseProduct.id}::${id}`,
+      productId: baseProduct.id,
+      name: `${baseProduct.name} • ${label}`,
+      price: baseProduct.price,
+      image: art?.image || baseProduct.image,
+      quantity: orderQuantity,
+      variation: label,
+      ...(art && { variationId: art.id }),
+      ...(personalization && { personalization }),
+      baseName: baseProduct.name
+    });
+    if (!added) throw new Error('Confira o limite de 100 unidades e 50 itens diferentes no carrinho.');
+    // Rehabilita o botão de fechar antes de restaurar o foco do diálogo.
+    closeArt.disabled = false;
+    artDialog.close();
+    clearTimeout(feedbackTimer);
+    purchaseFeedback.className = 'feedback success art-purchase-notice';
+    purchaseFeedback.textContent = orderQuantity === 1 ? '1 unidade adicionada ao carrinho.' : `${orderQuantity} unidades adicionadas ao carrinho.`;
+    feedbackTimer = setTimeout(() => { purchaseFeedback.textContent = ''; }, 4500);
+  } catch (error) {
+    dialogError.textContent = error.message;
     dialogError.hidden = false;
-    return;
+  } finally {
+    addingArtwork = false;
+    submit.disabled = closeArt.disabled = false;
   }
-  artDialog.close();
-  clearTimeout(feedbackTimer);
-  purchaseFeedback.className = 'feedback success art-purchase-notice';
-  purchaseFeedback.textContent = quantity === 1 ? '1 unidade adicionada ao carrinho.' : `${quantity} unidades adicionadas ao carrinho.`;
-  feedbackTimer = setTimeout(() => { purchaseFeedback.textContent = ''; }, 4500);
 });
 
 window.addEventListener('load', () => {

@@ -19,3 +19,4 @@ data/cloudinary-arts.json.*.tmp
 /data/correios-embalagens.json
 /data/production-days.json
 /data/commerce.json
+/data/customer-art/

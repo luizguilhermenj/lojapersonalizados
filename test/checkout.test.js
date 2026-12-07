@@ -245,6 +245,45 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
   assert.equal((await sync()).order.paymentStatus, 'approved');
   assert.equal((await request('/api/auth/logout', { method: 'POST', token })).status, 204);
   assert.equal((await request(orderUrl, { token })).status, 401);
+  const { default: sharp } = await import('sharp');
+  const artworkBytes = await sharp({
+    create: { width: 24, height: 24, channels: 4, background: '#ef4c6999' }
+  }).png().toBuffer();
+  const upload = (authToken, buffer = artworkBytes) => fetch(base + '/api/artwork', {
+    method: 'POST', headers: { 'Content-Type': 'image/png', ...(authToken && { Authorization: `Bearer ${authToken}` }) }, body: buffer
+  });
+  assert.equal((await upload()).status, 401);
+  assert.equal((await upload(another, Buffer.from('not an image'))).status, 400);
+  const ownResponse = await upload(another);
+  assert.equal(ownResponse.status, 201);
+  const ownArtwork = (await ownResponse.json()).id;
+  const faceArtwork = (await upload(another).then(response => response.json())).id;
+  const settings = { x: 52, y: 45, scale: 28 };
+  const personalized = [
+    { productId: 'caneca-ceramica', quantity: 1, personalization: { ...settings, uploadId: ownArtwork, mode: 'own' } },
+    { ...items[0], quantity: 1, personalization: { ...settings, uploadId: faceArtwork, mode: 'face' } }
+  ];
+  const renderOrder = (authToken, rows) => request(preference, {
+    headers: { 'Idempotency-Key': randomUUID() }, token: authToken,
+    body: { items: rows, shippingId: 'pickup', quotedTotal: 6980, quotedProductionDays: 3 }
+  });
+  const otherSession = await request('/api/auth/login', {
+    body: { email: 'buyer@example.test', password: 'fixture-password' }
+  }).then(response => response.json());
+  assert.equal((await renderOrder(otherSession.token, personalized)).status, 400);
+  const personalResponse = await renderOrder(another, personalized);
+  assert.equal(personalResponse.status, 200);
+  const personalId = (await personalResponse.json()).orderId;
+  const personalOrder = await request(`/api/orders/${personalId}`, { token: another }).then(response => response.json());
+  assert.deepEqual(personalOrder.items.map(item => item.personalization.mode), ['own', 'face']);
+  const download = `/api/orders/${personalId}/artwork/${ownArtwork}`;
+  assert.equal((await request(download)).status, 401);
+  assert.equal((await request(download, { token: otherSession.token })).status, 404);
+  const file = await request(download, { token: admin.token });
+  assert.equal(file.status, 200);
+  assert.match(file.headers.get('content-disposition'), /attachment/);
+  assert.equal((await sharp(Buffer.from(await file.arrayBuffer())).metadata()).format, 'png');
+
   if (process.env.ARTIZE_BROWSER_TEST === 'true') {
     await t.test('cada card da vitrine oferece compra com quantidade ou consulta de preço', async () => {
       const { chromium } = await import('playwright');
@@ -279,14 +318,14 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
           const view = art.getByRole('button', { name: /^Ver prévia de/ });
           await view.click();
           const dialog = page.getByRole('dialog');
-          await dialog.locator('img').waitFor();
-          const mockup = await dialog.locator('img').getAttribute('src');
+          await dialog.locator('.art-dialog-image').waitFor();
+          const mockup = await dialog.locator('.art-dialog-image').getAttribute('src');
           assert.ok(mockup);
           assert.equal(await dialog.getByLabel('Quantidade', { exact: true }).isVisible(), false);
           await page.keyboard.press('Escape');
           assert.equal(await view.evaluate(node => document.activeElement === node), true);
           await art.getByRole('button', { name: /^Adicionar ao carrinho/ }).click();
-          assert.equal(await dialog.locator('img').getAttribute('src'), mockup);
+          assert.equal(await dialog.locator('.art-dialog-image').getAttribute('src'), mockup);
           await dialog.getByRole('button', { name: 'Aumentar quantidade' }).click();
           await dialog.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('3');
           await dialog.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
@@ -322,6 +361,44 @@ test('checkout reconcilia frete, preferência e pagamento sem contato externo', 
         assert.equal(await floatingCart.isVisible(), false);
         await page.evaluate(async session => (await import('/js/app.js')).setSession(session), buyer);
         assert.equal(await floatingCart.getAttribute('aria-label'), 'Carrinho, 28 itens');
+      } finally {
+        await browser.close();
+      }
+    });
+    await t.test('personaliza a caneca no navegador com arte própria e com foto', async () => {
+      const { chromium } = await import('playwright');
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox']
+      });
+      try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(base + '/pages/caneca-ceramica.html', { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Personalizar com minha arte' }).click();
+        const dialog = page.getByRole('dialog');
+        const image = { name: 'desenho.png', mimeType: 'image/png', buffer: artworkBytes };
+        await dialog.getByLabel('Enviar imagem').setInputFiles(image);
+        await dialog.locator('.mug-preview-base').waitFor();
+        await dialog.locator('.art-dialog-overlay').waitFor();
+        await dialog.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
+        await dialog.getByText('Sua prévia ficará aberta aqui.', { exact: false }).waitFor();
+        await page.evaluate(async session => (await import('/js/app.js')).setSession(session), otherSession);
+        await dialog.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        await page.locator('.art-card-buy').first().click();
+        await dialog.getByLabel('Adicionar um rosto à arte').check();
+        await dialog.getByLabel('Enviar imagem').setInputFiles(image);
+        await dialog.locator('.art-dialog-overlay').waitFor();
+        await dialog.getByLabel('Posição horizontal').focus();
+        await page.keyboard.press('ArrowRight');
+        await dialog.getByRole('button', { name: 'Adicionar ao carrinho' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        const cart = await page.evaluate(async () => (await import('/js/app.js')).readCart());
+        assert.deepEqual(cart.map(item => item.personalization.mode), ['own', 'face']);
+        assert.equal(cart[1].personalization.x, 51);
+        assert.ok(cart[1].variationId);
+        assert.deepEqual(errors, []);
       } finally {
         await browser.close();
       }

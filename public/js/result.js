@@ -1,3 +1,4 @@
+import { orderArtwork, bindArtworkDownloads } from '/js/order-artwork.js';
 import { orderProgress } from '/js/order-progress.js';
 import { api, businessDays, escapeHtml, getSession, loginPath, paymentLabel, readCart, safeCheckoutUrl, writeCart } from '/js/app.js';
 
@@ -20,7 +21,7 @@ function clearPurchasedCart() {
   const key = `artize_checkout_cart:${orderId}`;
   const snapshot = JSON.parse(sessionStorage.getItem(key) || 'null');
   if (!snapshot || snapshot.userId !== getSession()?.user?.id) return;
-  const current = readCart().map(({ productId, quantity, variationId }) => ({ productId, quantity, variationId }));
+  const current = readCart().map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
   if (JSON.stringify(current) === JSON.stringify(snapshot.items)) writeCart([]);
   sessionStorage.removeItem(key);
 }
@@ -45,12 +46,14 @@ function showOrder(order) {
       <div><strong>Pagamento</strong><div>${escapeHtml(order.paymentId || '—')}</div></div>
     </div>
     ${orderProgress(order)}
+    ${orderArtwork(order)}
     <div class="toolbar">
       ${checkoutUrl ? `<a class="primary-btn" href="${escapeHtml(checkoutUrl)}">Ir ao pagamento</a>` : ''}
       ${order.whatsappUrl ? `<a class="primary-btn" href="${escapeHtml(order.whatsappUrl)}" target="_blank" rel="noopener">Notificar vendedor</a>` : ''}
       <button class="ghost-btn" type="button" id="refreshPayment">Atualizar pagamento</button>
     </div></article>`;
   details.querySelector('#refreshPayment').onclick = refresh;
+  bindArtworkDownloads(details, status);
   if (approved) {
     clearPurchasedCart();
     localStorage.setItem('artize_payment_refresh', String(Date.now()));
