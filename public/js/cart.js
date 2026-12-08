@@ -1,6 +1,16 @@
 import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays, isCartStorageEvent } from '/js/app.js';
 
-const sandboxShipping = new URLSearchParams(location.search).get('melhor-envio') === 'sandbox';
+const shippingMode = new URLSearchParams(location.search).get('melhor-envio');
+async function useSandboxShipping() {
+  if (shippingMode === 'sandbox') return true;
+  if (shippingMode === 'loja' || getSession()?.user?.role !== 'admin') return false;
+  try {
+    const status = await api('/api/admin/melhor-envio', { cache: 'no-store' });
+    return status.configured && status.connected && status.options.enabled;
+  } catch {
+    return false;
+  }
+}
 const cartItems = document.getElementById('cartItems');
 const couponForm = document.getElementById('couponForm');
 const couponInput = document.getElementById('couponInput');
@@ -21,6 +31,14 @@ const feedback = document.getElementById('cartFeedback');
 const review = document.getElementById('orderReview');
 const reviewDetails = document.getElementById('reviewDetails');
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const modePending = shippingMode !== 'sandbox' && shippingMode !== 'loja' && getSession()?.user?.role === 'admin';
+if (modePending) {
+  cep.disabled = true;
+  quoteButton.disabled = true;
+  checkout.disabled = true;
+}
+const sandboxShipping = await useSandboxShipping();
+if (modePending) cep.disabled = false;
 
 let quote;
 let selectedShipping;
@@ -340,7 +358,7 @@ review.addEventListener('close', async () => {
   }
 });
 
-const savedDestination = sandboxShipping ? '19802-001' : sessionStorage.getItem(destinationKey);
+const savedDestination = shippingMode === 'sandbox' ? '19802-001' : sessionStorage.getItem(destinationKey);
 if (sandboxShipping) {
   const banner = document.getElementById('sandboxShippingNotice');
   banner.hidden = false;
