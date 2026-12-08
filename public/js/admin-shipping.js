@@ -26,14 +26,8 @@ async function save(event, url, onSaved) {
   const button = form.querySelector('[type="submit"]');
   const payload = Object.fromEntries([...form.querySelectorAll('input[type="number"]')]
     .map(input => [input.name, input.value === '' ? null : input.valueAsNumber]));
-  for (const key of ['stackable', 'fragile', 'estimated', 'includesItemProtection']) {
+  for (const key of ['stackable', 'fragile', 'estimated']) {
     if (form.elements[key]) payload[key] = form.elements[key].checked;
-  }
-  for (const key of ['protected', 'individual']) {
-    const fields = Object.keys(payload).filter(field => field.startsWith(`${key}.`));
-    const values = Object.fromEntries(fields.map(field => [field.split('.')[1], payload[field]]));
-    for (const field of fields) delete payload[field];
-    if (Object.values(values).some(value => value !== null)) payload[key] = values;
   }
   button.disabled = true;
   try {
@@ -48,34 +42,18 @@ async function save(event, url, onSaved) {
   }
 }
 
-function packagingFields(key, label, values) {
-  const fields = values[key] ?? {};
-  const numeric = (field, name, max) => numericField(`${key}.${field}`, name, { [`${key}.${field}`]: fields[field] }, max, false);
-  return `<div><strong>${label}</strong>
-    <div class="shipping-package-fields">
-      ${numeric('weightGrams', 'Peso (g)', 30000)}
-      ${dimensions.map(([field, title]) => numeric(field, `${title} (cm)`, 100)).join('')}
-    </div>
-  </div>`;
-}
-
 function renderProducts(products) {
   productList.innerHTML = products.map(({ id, name, measurement }) => {
     const values = measurement ?? {};
     return `<form class="stack shipping-package-form" data-product="${escapeHtml(id)}">
       <strong>${escapeHtml(name)}${values.estimated ? ' · Medidas estimadas' : ''}</strong>
       <div class="shipping-package-fields">
-        ${numericField('weightGrams', 'Peso (g)', values, 30000)}
-        ${dimensions.map(([key, label]) => numericField(key, `${label} (cm)`, values, 97, false, 'any')).join('')}
+        ${numericField('weightGrams', 'Peso com plástico-bolha (g)', values, 30000)}
+        ${dimensions.map(([key, label]) => numericField(key, `${label} (cm)`, values, 100, false, 'any')).join('')}
       </div>
-      <details>
-        <summary>Medidas com proteção e caixa individual</summary>
-        ${packagingFields('protected', 'Com plástico-bolha, sem caixa', values)}
-        ${packagingFields('individual', 'Caixa individual pronta para postagem', values)}
-      </details>
       <label><input type="checkbox" name="fragile" ${values.fragile ? 'checked' : ''}> Produto frágil</label>
       <label><input type="checkbox" name="estimated" ${values.estimated ? 'checked' : ''}> Medidas estimadas, ainda sem conferência física</label>
-      <label><input type="checkbox" name="stackable" ${values.stackable !== false ? 'checked' : ''}> Pode compartilhar uma caixa com outros itens</label>
+      <label><input type="checkbox" name="stackable" ${values.stackable !== false ? 'checked' : ''}> Pode receber outro produto por cima</label>
       <button class="ghost-btn" type="submit">Salvar medidas</button>
     </form>`;
   }).join('');
@@ -93,9 +71,8 @@ function editBox(values = {}) {
     <div class="shipping-package-fields">
       ${dimensions.map(([key, label]) => numericField(key, `${label} externo (cm)`, values, 100)).join('')}
       ${dimensions.map(([key, label]) => numericField(`inner${key[0].toUpperCase()}${key.slice(1)}`, `${label} interno (cm)`, values, 100)).join('')}
-      ${numericField('weightGrams', 'Peso da embalagem (g)', values, 29999)}
+      ${numericField('weightGrams', 'Peso da caixa vazia (g)', values.id && values.includesItemProtection !== false ? {} : values, 29999)}
     </div>
-    <label><input type="checkbox" name="includesItemProtection" ${values.id && values.includesItemProtection !== false ? 'checked' : ''}> O peso da embalagem já inclui o plástico-bolha dos itens</label>
     <div class="toolbar">
       <button class="ghost-btn" type="submit">Salvar caixa</button>
       ${values.id ? '<button class="ghost-btn" type="button" data-new-box>Nova caixa</button>' : ''}
@@ -113,7 +90,7 @@ function editBox(values = {}) {
 function renderBoxes(boxes) {
   boxList.innerHTML = boxes.map((box, index) => `<div class="toolbar">
     <strong>${escapeHtml(box.id)}</strong>
-    <span>${box.lengthCm} × ${box.widthCm} × ${box.heightCm} cm externos · ${box.weightGrams} g</span>
+    <span>${box.lengthCm} × ${box.widthCm} × ${box.heightCm} cm externos · ${box.weightGrams} g${box.includesItemProtection !== false ? ' · confirme o peso vazio para usar este modelo' : ''}</span>
     <button class="ghost-btn" type="button" data-box-edit="${index}">Editar</button>
     <button class="ghost-btn" type="button" data-box-remove="${index}">Remover</button>
   </div>`).join('');

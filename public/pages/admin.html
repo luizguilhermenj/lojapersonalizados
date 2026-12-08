@@ -95,15 +95,17 @@
 
     <section class="card" id="shippingPackagingPanel" hidden aria-labelledby="shippingPackagingTitle">
       <h2 id="shippingPackagingTitle">Frete e caixas</h2>
-      <p>Informe o peso em gramas e as dimensões da peça em centímetros. Você pode salvar só o peso e preencher as medidas depois.</p>
-      <p>Quando houver medidas com plástico-bolha, a Artize as usa diretamente. Nos outros produtos, calcula 3 cm de folga por dimensão.</p>
+      <p>Pese e meça cada produto já envolvido em plástico-bolha, sem caixa. Use gramas e centímetros.</p>
+      <p>A Artize sugere uma caixa para todos os itens do pedido e estima o peso da caixa quando não houver um modelo cadastrado que sirva.</p>
       <p id="shippingPackagingStatus"></p>
       <h3>Peso e medidas dos produtos</h3>
       <div id="shippingProducts" class="stack"></div>
-      <h3>Caixas para postagem</h3>
-      <p>Cadastre as medidas internas e externas em centímetros. Informe o peso da embalagem e indique se ele já inclui o plástico-bolha dos itens.</p>
-      <div id="shippingBoxes" class="stack"></div>
-      <div id="shippingBoxForm"></div>
+      <details>
+        <summary>Modelos de caixa (opcional)</summary>
+        <p>Cadastre as dimensões internas e externas em centímetros e o peso da caixa vazia. O peso dos itens já inclui o plástico-bolha.</p>
+        <div id="shippingBoxes" class="stack"></div>
+        <div id="shippingBoxForm"></div>
+      </details>
       <p class="feedback" role="status" id="shippingPackagingFeedback"></p>
     </section>
 

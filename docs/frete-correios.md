@@ -1,12 +1,12 @@
 # Frete dos Correios
 
-Os Correios consideram os CEPs, o peso e as dimensões externas do pacote. A API de Preço recebe peso em gramas e dimensões em centímetros. Enviamos o peso real e as três medidas, e a API aplica as regras de peso cúbico e de tarifa do serviço. O prazo informado no carrinho começa após a postagem. [Regras de encomendas](https://www.correios.com.br/enviar/encomendas/nacional) · [API Preço](https://www.correios.com.br/atendimento/developers/manuais/manual-api-preco-1) · [API Prazo](https://www.correios.com.br/atendimento/developers/manuais/manual-api-prazo)
+Os Correios consideram os CEPs, o peso e as dimensões externas do pacote. A API de Preço recebe peso em gramas e dimensões em centímetros. Enviamos o peso bruto calculado e as três medidas externas, e a API aplica as regras de peso cúbico e de tarifa do serviço. O prazo informado no carrinho começa após a postagem. [Regras de encomendas](https://www.correios.com.br/enviar/encomendas/nacional) · [API Preço](https://www.correios.com.br/atendimento/developers/manuais/manual-api-preco-1) · [API Prazo](https://www.correios.com.br/atendimento/developers/manuais/manual-api-prazo)
 
 ## Configuração da loja
 
 1. Habilite as APIs Preço e Prazo no contrato e obtenha o usuário, o código de acesso do CWS e o cartão de postagem. Configure `CORREIOS_USUARIO`, `CORREIOS_CODIGO_ACESSO` e `CORREIOS_CARTAO_POSTAGEM` no gerenciador de segredos do servidor. [API Token](https://www.correios.com.br/atendimento/developers/manuais/manual-uso-da-api-token)
 2. A postagem usa o CEP fixo 86041-346. Configure `CORREIOS_PAC` e/ou `CORREIOS_SEDEX` com os códigos de cinco dígitos habilitados no cartão. Para testar com o contrato replicado em homologação, configure `CORREIOS_HOMOLOGACAO=true`. [API Meu Contrato](https://www.correios.com.br/atendimento/developers/manuais/manual-api-meu-contrato)
-3. Configure `CORREIOS_EMBALAGENS_FILE` com o caminho de um arquivo JSON privado no servidor. Cadastre no arquivo cada SKU vendável com o peso e as medidas de uma unidade já protegida, incluindo a embalagem individual e o material que viajam com ela. Cadastre as caixas disponíveis com dimensões internas úteis, dimensões externas e tara, incluindo o enchimento adicional que for necessário. Use centímetros e gramas inteiros, arredondando para cima na medição.
+3. Em **Frete e caixas**, cadastre cada SKU em gramas e centímetros, já com plástico-bolha e sem caixa. O cadastro de modelos de caixa é opcional. Para usar um modelo na cotação, informe dimensões internas e externas e o peso da caixa vazia. O arquivo legado `CORREIOS_EMBALAGENS_FILE` continua disponível como fonte de medidas de itens já protegidos. Para usar as caixas desse arquivo, confirme o peso vazio e informe `includesItemProtection: false`.
 
 O exemplo serve para documentar o formato. Substitua os valores pelas medidas da loja antes de habilitar entrega.
 
@@ -20,7 +20,7 @@ O exemplo serve para documentar o formato. Substitua os valores pelas medidas da
       "id": "caixa-p",
       "lengthCm": 16, "widthCm": 14, "heightCm": 15,
       "innerLengthCm": 15, "innerWidthCm": 13, "innerHeightCm": 14,
-      "weightGrams": 80, "maxWeightGrams": 1500
+      "weightGrams": 80, "maxWeightGrams": 1500, "includesItemProtection": false
     }
   ]
 }
@@ -28,10 +28,12 @@ O exemplo serve para documentar o formato. Substitua os valores pelas medidas da
 
 ## Como o carrinho é embalado
 
-O sistema mantém a altura cadastrada da unidade protegida e permite girá-la na horizontal. Ele empilha as unidades na ordem da maior base, escolhe a menor caixa cadastrada que comporta a pilha e abre outro volume quando necessário. Esse algoritmo é conservador. O algoritmo empilha verticalmente, sem colocar itens lado a lado. Cadastre `"stackable": false` em produtos que precisam viajar sozinhos e confira a embalagem física dos pedidos mistos. `maxWeightGrams` limita o peso bruto de cada caixa.
+A Artize testa algumas ordens de acomodação e rotações horizontais em uma caixa única. Cada item fica apoiado no fundo da caixa ou sobre outro item que pode receber carga. Produtos frágeis podem ficar lado a lado. O sistema tenta combinar os itens em um modelo cadastrado e usa as dimensões externas e o peso vazio do modelo escolhido.
 
-O preço do serviço é a soma das cotações dos volumes. Um serviço aparece apenas quando há preço para todos os volumes e prazo com entrega domiciliar para o destino. A retirada continua disponível quando faltam medidas, não há cobertura ou a API está indisponível. O checkout confere novamente a cotação no servidor e registra os volumes no pedido. A aplicação consulta frete e prazo. Pré-postagem, adicionais e emissão de etiqueta ficam fora dessa integração.
+Sem um modelo que sirva, a sugestão mostra as medidas internas mínimas. Para a cotação, estima as dimensões externas com 1 cm a mais por eixo e calcula a tara pela área de papelão. O peso dos produtos já inclui o plástico-bolha. Se a Artize não encontrar uma disposição dentro dos limites de postagem, a retirada continua disponível.
+
+O checkout refaz a cotação no servidor e guarda o volume cotado no pedido. O painel preserva os volumes registrados em pedidos anteriores.
 
 ## Conferência antes de ativar
 
-Com as medidas e o cartão da loja, confira uma unidade, várias unidades que mudem de caixa e um pedido que precise de mais de um volume. Compare o resultado de cada volume com os mesmos dados no canal do contrato. O [calculador público dos Correios](https://www2.correios.com.br/sistemas/precosprazos/) também permite conferir a influência de peso e dimensões no varejo. O contrato da loja pode ter preços diferentes.
+Com as medidas e o cartão da loja, confira uma unidade, várias unidades e um pedido misto. Compare a cotação e o peso bruto com os mesmos dados no canal do contrato. O [calculador público dos Correios](https://www2.correios.com.br/sistemas/precosprazos/) também permite conferir a influência de peso e dimensões no varejo. O contrato da loja pode ter preços diferentes.

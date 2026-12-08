@@ -68,8 +68,8 @@ async function testCheckout(t, backend) {
   const packaging = path.join(directory, 'packaging.json');
   await fs.writeFile(packaging, JSON.stringify({
     products: { 'caneca-ceramica': { lengthCm: 12, widthCm: 11, heightCm: 10, weightGrams: 420 } },
-    boxes: [{ id: 'test-box', lengthCm: 16, widthCm: 14, heightCm: 15,
-      innerLengthCm: 15, innerWidthCm: 13, innerHeightCm: 14, weightGrams: 80 }]
+    boxes: [{ id: 'test-box', lengthCm: 26, widthCm: 14, heightCm: 15,
+      innerLengthCm: 25, innerWidthCm: 13, innerHeightCm: 14, weightGrams: 80, includesItemProtection: false }]
   }));
   const mock = path.join(directory, 'provider.mjs');
   const paymentFile = path.join(directory, 'payment.json');
@@ -85,7 +85,7 @@ async function testCheckout(t, backend) {
         if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
         if (url.pathname.startsWith('/preco/')) {
           return Response.json(body.parametrosProduto.map(row => {
-            if (row.psObjeto !== '500' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86041346') {
+            if (row.psObjeto !== '920' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86041346') {
               throw new Error('Incorrect parcel');
             }
             return { coProduto: row.coProduto, nuRequisicao: row.nuRequisicao, pcFinal: row.coProduto === '03298' ? '21,55' : '35,80' };
@@ -171,7 +171,7 @@ async function testCheckout(t, backend) {
   const { subtotal, options, state } = await request('/api/shipping/quote', { body: { items, cep: '68000-000' } }).then(r => r.json());
   const shipping = options.find(option => option.id === 'pac');
   assert.equal(state, 'PA');
-  assert.equal(shipping.price, 43.10);
+  assert.equal(shipping.price, 21.55);
   assert.equal(shipping.parcels, undefined);
   const total = Math.round((subtotal + shipping.price) * 100);
   const body = {
@@ -248,8 +248,8 @@ async function testCheckout(t, backend) {
   assert.equal(mine.length, 1);
   assert.equal(mine[0].shipping.address.city, 'Santarém');
   assert.equal(mine[0].productionDays, 3);
-  assert.equal(mine[0].shipping.parcels.length, 2);
-  assert.equal(mine[0].shipping.parcels[0].weightGrams, 500);
+  assert.equal(mine[0].shipping.parcels.length, 1);
+  assert.equal(mine[0].shipping.parcels[0].weightGrams, 920);
   assert.equal(mine[0].orderStatus, 'aguardando_pagamento');
   assert.equal(mine[0].checkoutUrl, checkout.checkoutUrl);
   assert.equal(mine[0].checkoutKey, undefined);
@@ -576,8 +576,8 @@ async function testCheckout(t, backend) {
   const measure = { weightGrams: 420, lengthCm: 9, widthCm: 8, heightCm: 7 };
   assert.equal((await putPackaging(productPath, measure)).status, 200);
   const box = {
-    weightGrams: 80, lengthCm: 16, widthCm: 14, heightCm: 15,
-    innerLengthCm: 15, innerWidthCm: 13, innerHeightCm: 14
+    weightGrams: 80, lengthCm: 20, widthCm: 14, heightCm: 15,
+    innerLengthCm: 19, innerWidthCm: 13, innerHeightCm: 14
   };
   assert.equal((await putPackaging(`${packagingPath}/boxes/caixa-p`, { ...box, innerWidthCm: 99 })).status, 400);
   assert.equal((await putPackaging(`${packagingPath}/boxes/caixa-p`, box)).status, 200);
@@ -592,18 +592,17 @@ async function testCheckout(t, backend) {
   assert.equal(persistedOrder.productionDays, 3);
   assert.equal(persistedOrder.shipping.parcels[0].boxId, 'test-box');
   const storedPackaging = await request(packagingPath, { token: admin.token }).then(r => r.json());
-  assert.deepEqual(storedPackaging.products.find(item => item.id === 'caneca-ceramica').measurement, { ...measure, stackable: true });
+  assert.deepEqual(storedPackaging.products.find(item => item.id === 'caneca-ceramica').measurement, { ...measure, stackable: true, fragile: true, estimated: false, protectedUnit: true });
   const initialChopp = storedPackaging.products.find(item => item.id === 'caneca-chopp').measurement;
   assert.equal(initialChopp.estimated, true);
-  assert.equal(initialChopp.heightCm, 15.1);
-  assert.equal(initialChopp.protected.weightGrams, 730);
-  assert.equal(initialChopp.individual.weightGrams, 900);
+  assert.equal(initialChopp.heightCm, 18);
+  assert.equal(initialChopp.weightGrams, 730);
   assert.equal(initialChopp.fragile, true);
   assert.equal((await putPackaging(`${packagingPath}/products/caneca-chopp`, initialChopp)).status, 200);
-  assert.deepEqual(storedPackaging.boxes, [{ id: 'caixa-p', ...box }]);
+  assert.deepEqual(storedPackaging.boxes, [{ id: 'caixa-p', ...box, includesItemProtection: false }]);
   const adminOrders = await request('/api/admin/orders', { token: admin.token }).then(r => r.json());
   const recommendation = adminOrders.orders.find(order => order.id === personalId).suggestedBoxes;
-  assert.equal(recommendation.length, 2);
+  assert.equal(recommendation.length, 1);
   assert.equal(recommendation[0].boxId, 'caixa-p');
   const newQuote = await request('/api/shipping/quote', { body: { cep: '19801001', items } }).then(r => r.json());
   assert.ok(newQuote.options.some(option => option.id === 'pac'));

@@ -1,162 +1,74 @@
 {
   "caneca-chopp": {
-    "lengthCm": 13,
-    "widthCm": 8,
-    "heightCm": 15.1,
-    "weightGrams": 690,
-    "protected": {
-      "lengthCm": 15,
-      "widthCm": 10,
-      "heightCm": 18,
-      "weightGrams": 730
-    },
-    "individual": {
-      "lengthCm": 17,
-      "widthCm": 13,
-      "heightCm": 20,
-      "weightGrams": 900
-    },
+    "lengthCm": 15,
+    "widthCm": 10,
+    "heightCm": 18,
+    "weightGrams": 730,
     "fragile": true,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "caneca-ceramica": {
-    "lengthCm": 12,
-    "widthCm": 8.3,
-    "heightCm": 9.5,
-    "weightGrams": 360,
-    "protected": {
-      "lengthCm": 14,
-      "widthCm": 11,
-      "heightCm": 12,
-      "weightGrams": 390
-    },
-    "individual": {
-      "lengthCm": 16,
-      "widthCm": 13,
-      "heightCm": 13,
-      "weightGrams": 600
-    },
+    "lengthCm": 14,
+    "widthCm": 11,
+    "heightCm": 12,
+    "weightGrams": 390,
     "fragile": true,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "caneca-vidro-transparente": {
-    "lengthCm": 12,
-    "widthCm": 8,
-    "heightCm": 9.5,
-    "weightGrams": 370,
-    "protected": {
-      "lengthCm": 14,
-      "widthCm": 10,
-      "heightCm": 12,
-      "weightGrams": 400
-    },
-    "individual": {
-      "lengthCm": 16,
-      "widthCm": 13,
-      "heightCm": 13,
-      "weightGrams": 600
-    },
+    "lengthCm": 14,
+    "widthCm": 10,
+    "heightCm": 12,
+    "weightGrams": 400,
     "fragile": true,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "caneca-vidro-fosco": {
-    "lengthCm": 12,
-    "widthCm": 8,
-    "heightCm": 9.5,
-    "weightGrams": 370,
-    "protected": {
-      "lengthCm": 14,
-      "widthCm": 10,
-      "heightCm": 12,
-      "weightGrams": 400
-    },
-    "individual": {
-      "lengthCm": 16,
-      "widthCm": 13,
-      "heightCm": 13,
-      "weightGrams": 600
-    },
+    "lengthCm": 14,
+    "widthCm": 10,
+    "heightCm": 12,
+    "weightGrams": 400,
     "fragile": true,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "caneca-plastico": {
-    "lengthCm": 12,
-    "widthCm": 8,
-    "heightCm": 9.5,
-    "weightGrams": 110,
-    "protected": {
-      "lengthCm": 14,
-      "widthCm": 10,
-      "heightCm": 12,
-      "weightGrams": 130
-    },
-    "individual": {
-      "lengthCm": 16,
-      "widthCm": 12,
-      "heightCm": 13,
-      "weightGrams": 250
-    },
+    "lengthCm": 14,
+    "widthCm": 10,
+    "heightCm": 12,
+    "weightGrams": 130,
     "fragile": false,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "squeeze-aluminio": {
-    "lengthCm": 7,
-    "widthCm": 7,
-    "heightCm": 22,
-    "weightGrams": 110,
-    "protected": {
-      "lengthCm": 9,
-      "widthCm": 9,
-      "heightCm": 24,
-      "weightGrams": 130
-    },
-    "individual": {
-      "lengthCm": 11,
-      "widthCm": 11,
-      "heightCm": 26,
-      "weightGrams": 250
-    },
+    "lengthCm": 9,
+    "widthCm": 9,
+    "heightCm": 24,
+    "weightGrams": 130,
     "fragile": false,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "squeeze-termico": {
-    "lengthCm": 7,
-    "widthCm": 7,
-    "heightCm": 27,
-    "weightGrams": 300,
-    "protected": {
-      "lengthCm": 9,
-      "widthCm": 9,
-      "heightCm": 29,
-      "weightGrams": 330
-    },
-    "individual": {
-      "lengthCm": 11,
-      "widthCm": 11,
-      "heightCm": 31,
-      "weightGrams": 450
-    },
+    "lengthCm": 9,
+    "widthCm": 9,
+    "heightCm": 29,
+    "weightGrams": 330,
     "fragile": false,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   },
   "squeeze-termico-bambu": {
-    "lengthCm": 7.5,
-    "widthCm": 7.5,
-    "heightCm": 25,
-    "weightGrams": 330,
-    "protected": {
-      "lengthCm": 10,
-      "widthCm": 10,
-      "heightCm": 27,
-      "weightGrams": 360
-    },
-    "individual": {
-      "lengthCm": 12,
-      "widthCm": 12,
-      "heightCm": 29,
-      "weightGrams": 500
-    },
+    "lengthCm": 10,
+    "widthCm": 10,
+    "heightCm": 27,
+    "weightGrams": 360,
     "fragile": false,
-    "estimated": true
+    "estimated": true,
+    "protectedUnit": true
   }
 }

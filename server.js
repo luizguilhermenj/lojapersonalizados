@@ -2,7 +2,7 @@ import { createNeonStoreData } from './lib/neon-store-data.js';
 import { artworkFile, mugPersonalization, parsePersonalization, sanitizeArtwork, storeArtwork } from './lib/personalized-art.js';
 import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
 import { createOrderConfirmation, createSaleNotification, createOrderStatusNotification } from './lib/order-confirmation.js';
-import { createCorreios, packCart, packagingDimensions, protectProduct, suggestCartBoxes, validatePackaging } from './lib/correios-shipping.js';
+import { createCorreios, packCart, packagingDimensions, protectedMeasurement, validatePackaging } from './lib/correios-shipping.js';
 import { publishedSqueezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
 import { SyncError, cloudinaryConfig } from './lib/cloudinary-arts.js';
@@ -268,16 +268,16 @@ if (process.env.CORREIOS_EMBALAGENS_FILE) {
 
 function activePackaging(settings) {
   const registered = settings.correiosPackaging;
-  const products = { ...filePackaging?.products };
-  for (const [id, estimate] of Object.entries(shippingEstimates)) {
-    if (!Object.hasOwn(products, id)) products[id] = protectProduct(estimate);
+  const products = { ...shippingEstimates };
+  for (const [id, item] of Object.entries(filePackaging?.products ?? {})) {
+    products[id] = protectedMeasurement(null, item);
   }
   for (const [id, item] of Object.entries(registered?.products ?? {})) {
-    const protectedItem = protectProduct({ ...item, fragile: item.fragile ?? shippingEstimates[id]?.fragile }, filePackaging?.products[id]);
-    if (protectedItem) products[id] = protectedItem;
-    else delete products[id];
+    products[id] = protectedMeasurement(item, filePackaging?.products[id]);
   }
-  return { products, boxes: registered?.boxes ?? filePackaging?.boxes ?? [] };
+  // Old box weights may include the wrap, which is now recorded on the product.
+  const boxes = (registered?.boxes ?? filePackaging?.boxes ?? []).filter(box => box.includesItemProtection === false);
+  return { products, boxes };
 }
 
 async function shippingQuote(cep, items) {
@@ -289,7 +289,7 @@ async function shippingQuote(cep, items) {
   const quote = { origin, ...destination, options: [pickup] };
   if (!correios.configured) return { ...quote, notice: 'Entrega indisponível no momento. A retirada na loja está disponível.' };
   const parcels = packCart(items, activePackaging(await commerceSettings()));
-  if (!parcels) return { ...quote, notice: 'Este carrinho precisa de uma cotação de entrega pela loja. A retirada está disponível.' };
+  if (!parcels) return { ...quote, notice: 'Não foi possível acomodar o pedido em uma caixa dentro dos limites de postagem. Consulte a loja ou selecione retirada.' };
   try {
     const options = await correios.quote(destination.cep, parcels);
     return options.length ? {
@@ -1006,11 +1006,10 @@ app.patch('/api/admin/production-days/:productId', auth, adminOnly, route(async 
 }));
 app.get('/api/admin/shipping-packaging', auth, adminOnly, route(async (req, res) => {
   const settings = await commerceSettings();
+  const { products } = activePackaging(settings);
   res.json({
-    products: readJson(FILES.products).map(({ id, name }) => ({
-      id, name, measurement: settings.correiosPackaging?.products?.[id] ?? (Object.hasOwn(filePackaging?.products ?? {}, id) ? null : shippingEstimates[id] ?? null)
-    })),
-    boxes: activePackaging(settings).boxes,
+    products: readJson(FILES.products).map(({ id, name }) => ({ id, name, measurement: products[id] ?? null })),
+    boxes: settings.correiosPackaging?.boxes ?? filePackaging?.boxes ?? [],
     correiosConfigured: correios.configured
   });
 }));
@@ -1024,25 +1023,10 @@ app.put('/api/admin/shipping-packaging/products/:id', auth, adminOnly, route(asy
   const measurements = Object.fromEntries(packagingDimensions.map(key => [key, req.body?.[key] ?? null]));
   if (!Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 30000 || typeof stackable !== 'boolean'
     || typeof fragile !== 'boolean' || typeof estimated !== 'boolean'
-    || Object.values(measurements).some(value => value !== null && (!Number.isFinite(value) || value < 1 || value > 97))) {
-    return res.status(400).json({ error: 'Informe o peso em gramas e, quando disponíveis, medidas entre 1 e 97 cm.' });
+    || Object.values(measurements).some(value => value !== null && (!Number.isFinite(value) || value < 1 || value > 100))) {
+    return res.status(400).json({ error: 'Informe o peso em gramas e medidas entre 1 e 100 cm, já com plástico-bolha.' });
   }
-  const item = { weightGrams, ...measurements, stackable };
-  if (req.body?.fragile != null) item.fragile = fragile;
-  if (estimated) item.estimated = true;
-  for (const [key, medium] of [['protected', 'com plástico-bolha'], ['individual', 'com caixa individual']]) {
-    const supplied = req.body?.[key];
-    if (supplied == null) continue;
-    const baseline = key === 'individual' ? protectProduct(item, filePackaging?.products[id]) : item;
-    const fields = [...packagingDimensions, 'weightGrams'];
-    const valid = baseline && fields.every(field => Number.isSafeInteger(supplied[field])
-      && supplied[field] >= Math.max(1, baseline[field] ?? 1) && supplied[field] <= (field === 'weightGrams' ? 30000 : 100));
-    if (!valid || (key === 'individual' && (supplied.lengthCm < 11 || supplied.widthCm < 6
-      || packagingDimensions.reduce((total, field) => total + supplied[field], 0) > 200))) {
-      return res.status(400).json({ error: `Confira o peso e as medidas inteiras do produto ${medium}.` });
-    }
-    item[key] = Object.fromEntries(fields.map(field => [field, supplied[field]]));
-  }
+  const item = { weightGrams, ...measurements, stackable, fragile, estimated, protectedUnit: true };
   await mutateData('commerce', settings => {
     settings.correiosPackaging ??= {};
     settings.correiosPackaging.products ??= {};
@@ -1058,7 +1042,6 @@ app.put('/api/admin/shipping-packaging/boxes/:id', auth, adminOnly, route(async 
   }
   const fields = [...packagingDimensions, 'innerLengthCm', 'innerWidthCm', 'innerHeightCm', 'weightGrams'];
   const box = { id, ...Object.fromEntries(fields.map(key => [key, req.body?.[key]])) };
-  if (req.body?.includesItemProtection != null) box.includesItemProtection = req.body.includesItemProtection;
   if (!Number.isSafeInteger(box.weightGrams) || box.weightGrams >= 30000) {
     return res.status(400).json({ error: 'Informe o peso da caixa com a proteção, em gramas.' });
   }
@@ -1066,10 +1049,10 @@ app.put('/api/admin/shipping-packaging/boxes/:id', auth, adminOnly, route(async 
   try { [validated] = validatePackaging({ boxes: [box], products: {} }).boxes; }
   catch { return res.status(400).json({ error: 'Confira as dimensões internas, externas e os limites dos Correios.' }); }
   const boxes = await mutateData('commerce', settings => {
-    const current = activePackaging(settings).boxes.filter(entry => entry.id.toLowerCase() !== id);
+    const current = (settings.correiosPackaging?.boxes ?? filePackaging?.boxes ?? []).filter(entry => entry.id.toLowerCase() !== id);
     if (current.length >= 50) return null;
     settings.correiosPackaging ??= {};
-    return settings.correiosPackaging.boxes = validatePackaging({ boxes: [...current, validated], products: {} }).boxes;
+    return settings.correiosPackaging.boxes = validatePackaging({ boxes: [...current, { ...validated, includesItemProtection: false }], products: {} }).boxes;
   });
   if (!boxes) return res.status(400).json({ error: 'Limite de 50 caixas atingido.' });
   res.json({ boxes });
@@ -1077,7 +1060,7 @@ app.put('/api/admin/shipping-packaging/boxes/:id', auth, adminOnly, route(async 
 
 app.delete('/api/admin/shipping-packaging/boxes/:id', auth, adminOnly, route(async (req, res) => {
   const boxes = await mutateData('commerce', settings => {
-    const current = activePackaging(settings).boxes;
+    const current = settings.correiosPackaging?.boxes ?? filePackaging?.boxes ?? [];
     settings.correiosPackaging ??= {};
     return settings.correiosPackaging.boxes = current.filter(box => box.id !== req.params.id);
   });
@@ -1092,7 +1075,7 @@ app.get('/api/admin/orders', auth, adminOnly, route(async (req, res) => {
     .map(order => {
       if (order.shipping?.parcels?.length || !order.items?.length) return order;
       const cart = order.items.map(({ productId, quantity }) => ({ product: { id: productId }, quantity }));
-      const boxes = packCart(cart, packaging) ?? suggestCartBoxes(cart, packaging);
+      const boxes = packCart(cart, packaging);
       return { ...order, suggestedBoxes: boxes };
     });
   const approved = normalized.filter(order => order.paymentStatus === 'approved' && order.paymentVerified);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCorreios, packCart, protectProduct, suggestCartBoxes, validatePackaging } from '../lib/correios-shipping.js';
+import { createCorreios, packCart, protectedMeasurement, validatePackaging } from '../lib/correios-shipping.js';
 
 const boxes = [
   { id: 'P', lengthCm: 16, widthCm: 15, heightCm: 15, innerLengthCm: 15, innerWidthCm: 14, innerHeightCm: 14, weightGrams: 100 },
@@ -12,35 +12,22 @@ const products = {
 };
 const cart = (id, quantity) => ({ product: { id }, quantity });
 
-test('mede caixa externa, inclui tara e separa volumes sem exceder capacidade', () => {
+test('agrupa em caixa única, inclui tara e preserva as medidas protegidas', () => {
+  const dimensions = products.caneca;
+  assert.deepEqual(protectedMeasurement(null, dimensions), { ...dimensions, protectedUnit: true });
+  assert.equal(protectedMeasurement({ ...dimensions, protectedUnit: true }).heightCm, 11);
+  assert.equal(protectedMeasurement(dimensions).heightCm, 14);
+  assert.equal(protectedMeasurement({ ...dimensions, protected: { ...dimensions, weightGrams: 470 } }).weightGrams, 470);
   const packaging = validatePackaging({ boxes, products });
-  const single = packCart([cart('caneca', 1)], packaging);
-  assert.deepEqual(single, [{ boxId: 'P', lengthCm: 16, widthCm: 15, heightCm: 15, weightGrams: 550, products: { caneca: 1 } }]);
+  const [single] = packCart([cart('caneca', 1)], packaging);
+  assert.equal(single.boxId, 'P');
+  assert.equal(single.weightGrams, 550);
   const group = packCart([cart('caneca', 3)], packaging);
-  assert.deepEqual(group.map(({ boxId, weightGrams }) => [boxId, weightGrams]), [['M', 1100], ['P', 550]]);
-  const mixed = packCart([cart('caneca', 1), cart('azulejo', 1)], packaging);
-  assert.deepEqual(mixed.map(parcel => parcel.weightGrams), [990]);
-  assert.deepEqual(mixed[0].products, { azulejo: 1, caneca: 1 });
-  assert.deepEqual(mixed, packCart([cart('azulejo', 1), cart('caneca', 1)], packaging));
+  assert.equal(group.length, 1);
+  assert.equal(group[0].products.caneca, 3);
+  assert.equal(packCart([cart('caneca', 100)], packaging), null);
   assert.equal(packCart([cart('sem-medidas', 1)], packaging), null);
-  const fragile = validatePackaging({ boxes, products: { ...products, azulejo: { ...products.azulejo, stackable: false } } });
-  assert.equal(packCart([cart('azulejo', 1), cart('caneca', 1)], fragile).length, 2);
-
-  const limited = validatePackaging({ boxes: [{ ...boxes[1], maxWeightGrams: 1000 }], products });
-  assert.equal(packCart([cart('caneca', 2)], limited).length, 2);
   assert.throws(() => validatePackaging({ boxes: [{ ...boxes[0], lengthCm: 101 }], products }));
-  assert.throws(() => validatePackaging({ boxes: [{ ...boxes[0], innerLengthCm: 17 }], products }));
-});
-
-test('sugere dimensões internas com folga e usa caixas reais para cotação', () => {
-  const protectedMug = protectProduct(products.caneca);
-  const packaging = validatePackaging({ boxes, products: { caneca: protectedMug } });
-  assert.deepEqual(suggestCartBoxes([cart('caneca', 2)], packaging), [
-    { lengthCm: 16, widthCm: 15, heightCm: 28, weightGrams: 900, products: { caneca: 2 } }
-  ]);
-  assert.deepEqual(packCart([cart('caneca', 2)], packaging).map(parcel => parcel.boxId), ['M', 'M']);
-  assert.equal(protectProduct({ weightGrams: 410 }), null);
-  assert.equal(protectProduct({ weightGrams: 410 }, products.caneca).lengthCm, 12);
 });
 
 test('consulta lotes, descarta serviço incompleto, reaproveita token e cotação', async () => {
@@ -64,7 +51,10 @@ test('consulta lotes, descarta serviço incompleto, reaproveita token e cotaçã
       : { ...request, pcFinal: '20,17' }).reverse(), { status: 206 });
   };
   const provider = createCorreios({ env, fetcher });
-  const parcels = packCart([cart('caneca', 3)], validatePackaging({ boxes, products }));
+  const parcels = [
+    { lengthCm: 26, widthCm: 25, heightCm: 25, weightGrams: 1100 },
+    { lengthCm: 16, widthCm: 15, heightCm: 15, weightGrams: 550 }
+  ];
   const [first, second] = await Promise.all([provider.quote('68000000', parcels), provider.quote('68000000', parcels)]);
   assert.deepEqual(second, first);
   assert.equal(calls.length, 3);
@@ -81,46 +71,28 @@ test('consulta lotes, descarta serviço incompleto, reaproveita token e cotaçã
   assert.deepEqual(await createCorreios({ env: {}, fetcher }).quote('68000000', parcels), []);
 });
 
-test('cota estimativas individuais e agrupadas com medidas externas e tara única', async () => {
+test('estima uma caixa para uma caneca, duas canecas e pedido misto', async () => {
   const { readFile } = await import('node:fs/promises');
   const estimates = JSON.parse(await readFile(new URL('../data/shipping-estimates.json', import.meta.url)));
-  const catalog = Object.fromEntries(Object.entries(estimates).map(([id, entry]) => [id, protectProduct(entry)]));
-  const one = packCart([cart('caneca-chopp', 1)], { products: catalog, boxes: [] });
-  const grouped = validatePackaging({
-    products: catalog,
-    boxes: [{
-      id: 'caixa-mista', lengthCm: 26, widthCm: 23, heightCm: 34,
-      innerLengthCm: 25, innerWidthCm: 22, innerHeightCm: 33, weightGrams: 150, includesItemProtection: false
-    }]
-  });
-  const double = packCart([cart('caneca-chopp', 2)], grouped);
-  const mixed = packCart([cart('caneca-chopp', 1), cart('squeeze-termico-bambu', 1)], grouped);
-  assert.equal(double.length, 1);
-  assert.equal(mixed.length, 1);
-  assert.deepEqual(mixed[0].products, { 'caneca-chopp': 1, 'squeeze-termico-bambu': 1 });
-  assert.equal(double[0].fragile, true);
-  assert.equal(double[0].estimated, true);
-  const previousBox = { ...grouped.boxes[0], includesItemProtection: true };
-  assert.equal(packCart([cart('caneca-chopp', 2)], { ...grouped, boxes: [previousBox] })[0].weightGrams, 1530);
-  assert.equal(packCart([cart('caneca-chopp', 2)], { products: catalog, boxes: [] }).length, 2);
-
-  const sent = [];
-  const correios = createCorreios({
-    env: { CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123', CORREIOS_PAC: '03298' },
-    fetcher: async (url, options) => {
-      const input = JSON.parse(options.body);
-      if (url.includes('/token/')) return Response.json({ token: 'fixture' });
-      if (url.includes('/prazo/')) return Response.json([{ coProduto: '03298', prazoEntrega: 5, entregaDomiciliar: 'S' }]);
-      sent.push(...input.parametrosProduto.map(row => [row.comprimento, row.largura, row.altura, row.psObjeto]));
-      return Response.json(input.parametrosProduto.map(row => ({ ...row, pcFinal: '19,90' })));
-    }
-  });
+  const products = {
+    ...estimates,
+    relogio: { lengthCm: 23, widthCm: 23, heightCm: 7, weightGrams: 800, fragile: true },
+    camiseta: { lengthCm: 24, widthCm: 20, heightCm: 3, weightGrams: 230 }
+  };
+  const packaging = { products, boxes: [] };
+  const one = packCart([cart('caneca-chopp', 1)], packaging);
+  const double = packCart([cart('caneca-chopp', 2)], packaging);
+  const mixed = packCart([cart('caneca-chopp', 1), cart('relogio', 1), cart('camiseta', 1)], packaging);
   for (const parcels of [one, double, mixed]) {
-    assert.equal((await correios.quote('19801001', parcels))[0].price, 19.9);
+    assert.equal(parcels.length, 1);
+    assert.equal(parcels[0].estimatedBox, true);
+    assert.equal(parcels[0].fragile, true);
   }
-  assert.deepEqual(sent, [
-    ['17', '13', '20', '900'],
-    ['26', '23', '34', '1610'],
-    ['26', '23', '34', '1240']
-  ]);
+  assert.equal(one[0].innerHeightCm, 18);
+  assert.equal(double[0].innerHeightCm, 18);
+  assert.deepEqual(mixed[0].products, { 'caneca-chopp': 1, relogio: 1, camiseta: 1 });
+  assert.ok(mixed[0].weightGrams > 1760);
+  assert.equal(packCart([cart('camiseta', 1), cart('relogio', 1), cart('caneca-chopp', 1)], packaging)[0].weightGrams, mixed[0].weightGrams);
+  const oversized = { lengthCm: 100, widthCm: 100, heightCm: 100, weightGrams: 800 };
+  assert.equal(packCart([cart('grande', 1)], { boxes: [], products: { grande: oversized } }), null);
 });
