@@ -287,18 +287,33 @@ async function shippingQuote(cep, items) {
 
   const destination = cepToRegion(cep);
   const quote = { origin, ...destination, options: [pickup] };
-  if (!correios.configured) return { ...quote, notice: 'Entrega indisponível no momento. A retirada na loja está disponível.' };
-  const parcels = packCart(items, activePackaging(await commerceSettings()));
+  const settings = await commerceSettings();
+  const parcels = packCart(items, activePackaging(settings));
   if (!parcels) return { ...quote, notice: 'Não foi possível acomodar o pedido em uma caixa dentro dos limites de postagem. Consulte a loja ou selecione retirada.' };
+  const { lengthCm, widthCm, heightCm, weightGrams, estimated, estimatedBox } = parcels[0];
+  const packageSummary = { lengthCm, widthCm, heightCm, weightGrams, estimated: Boolean(estimated || estimatedBox) };
+  const references = (settings.shippingReferences ?? []).filter(reference => reference.cep === destination.cep
+    && reference.weightGrams >= weightGrams && packagingDimensions.every(key => reference[key] >= packageSummary[key]));
+  const estimates = ['PAC', 'SEDEX'].flatMap(service => {
+    const reference = references.filter(item => item.service === service).sort((a, b) => a.priceCents - b.priceCents)[0];
+    return reference ? [{ service, price: reference.priceCents / 100, days: reference.days }] : [];
+  });
+  const fallback = {
+    ...quote, packageSummary, estimates,
+    notice: estimates.length
+      ? 'Estimativa de entrega. Confirme o valor com a loja antes de pagar.'
+      : 'Frete sob consulta. Use as medidas abaixo para simular nos Correios ou solicite o valor à loja.'
+  };
+  if (!correios.configured) return fallback;
   try {
     const options = await correios.quote(destination.cep, parcels);
     return options.length ? {
-      ...quote, options: [pickup, ...options.map(option => ({
-        ...option, regionLabel: `${parcels.length} ${parcels.length === 1 ? 'volume' : 'volumes'} · prazo após postagem`
+      ...quote, packageSummary, options: [pickup, ...options.map(option => ({
+        ...option, regionLabel: '1 volume · prazo após postagem'
       }))]
-    } : { ...quote, notice: 'Os Correios não retornaram entrega ao endereço para este CEP e carrinho. A retirada está disponível.' };
+    } : fallback;
   } catch {
-    return { ...quote, notice: 'A consulta aos Correios está indisponível. Tente novamente ou selecione retirada na loja.' };
+    return fallback;
   }
 }
 async function calculateDiscount(rawCode, cart, subtotal) {
@@ -1010,8 +1025,41 @@ app.get('/api/admin/shipping-packaging', auth, adminOnly, route(async (req, res)
   res.json({
     products: readJson(FILES.products).map(({ id, name }) => ({ id, name, measurement: products[id] ?? null })),
     boxes: settings.correiosPackaging?.boxes ?? filePackaging?.boxes ?? [],
-    correiosConfigured: correios.configured
+    correiosConfigured: correios.configured,
+    shippingReferences: settings.shippingReferences ?? []
   });
+}));
+
+app.put('/api/admin/shipping-references', auth, adminOnly, route(async (req, res) => {
+  const { cep, service, priceCents, days, weightGrams } = req.body || {};
+  const destination = typeof cep === 'string' ? cep.replace(/-/g, '') : '';
+  const measures = Object.fromEntries(packagingDimensions.map(key => [key, req.body?.[key]]));
+  if (!/^[0-9]{8}$/.test(destination) || !['PAC', 'SEDEX'].includes(service)
+    || !Number.isSafeInteger(priceCents) || priceCents < 1 || priceCents > 1000000
+    || !Number.isSafeInteger(days) || days < 0 || days > 90
+    || !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 30000
+    || packagingDimensions.some(key => !Number.isSafeInteger(measures[key]) || measures[key] < 1 || measures[key] > 100)
+    || measures.lengthCm < 11 || measures.widthCm < 6 || Object.values(measures).reduce((a, b) => a + b, 0) > 200) {
+    return res.status(400).json({ error: 'Confira CEP, preço, prazo, peso e dimensões da simulação.' });
+  }
+  const id = [destination, service, weightGrams, ...Object.values(measures)].join('-');
+  const reference = { id, cep: destination, service, priceCents, days, weightGrams, ...measures };
+  const references = await mutateData('commerce', settings => {
+    const rows = (settings.shippingReferences ?? []).filter(row => row.id !== id);
+    if (rows.length >= 500) return null;
+    settings.shippingReferences = [...rows, reference];
+    return settings.shippingReferences;
+  });
+  if (!references) return res.status(400).json({ error: 'Limite de referências atingido.' });
+  res.json({ references });
+}));
+
+app.delete('/api/admin/shipping-references/:id', auth, adminOnly, route(async (req, res) => {
+  const references = await mutateData('commerce', settings => {
+    settings.shippingReferences = (settings.shippingReferences ?? []).filter(row => row.id !== req.params.id);
+    return settings.shippingReferences;
+  });
+  res.json({ references });
 }));
 
 app.put('/api/admin/shipping-packaging/products/:id', auth, adminOnly, route(async (req, res) => {

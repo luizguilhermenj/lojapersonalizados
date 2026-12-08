@@ -118,14 +118,74 @@ function renderBoxes(boxes) {
   });
 }
 
+const referenceEndpoint = '/api/admin/shipping-references';
+const referenceList = document.getElementById('shippingReferences');
+const referenceEditor = document.getElementById('shippingReferenceEditor');
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function renderReferences(references) {
+  referenceList.innerHTML = references.map(reference => `<div class="toolbar">
+    <span>${escapeHtml(reference.cep)} · ${escapeHtml(reference.service)} · ${brl.format(reference.priceCents / 100)} ·
+      ${reference.lengthCm} × ${reference.widthCm} × ${reference.heightCm} cm · ${reference.weightGrams} g · ${reference.days} dias úteis</span>
+    <button type="button" class="ghost-btn" data-reference="${escapeHtml(reference.id)}">Remover</button>
+  </div>`).join('');
+  for (const button of referenceList.querySelectorAll('button')) {
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const result = await api(`${referenceEndpoint}/${encodeURIComponent(button.dataset.reference)}`, { method: 'DELETE' });
+        renderReferences(result.references);
+        report('Referência removida.');
+      } catch (error) {
+        report(error.message, true);
+        button.disabled = false;
+      }
+    };
+  }
+}
+
+function setupReferenceForm() {
+  referenceEditor.innerHTML = `<form class="stack shipping-package-form">
+    <div class="shipping-package-fields">
+      <label class="form-field"><span>CEP</span><input class="field" name="cep" maxlength="9" inputmode="numeric" required></label>
+      <label class="form-field"><span>Serviço</span><select class="field" name="service"><option>PAC</option><option>SEDEX</option></select></label>
+      <label class="form-field"><span>Preço (R$)</span><input class="field" name="price" type="number" min="0.01" max="10000" step="0.01" required></label>
+      <label class="form-field"><span>Prazo (dias úteis)</span><input class="field" name="days" type="number" min="0" max="90" step="1" required></label>
+      ${numericField('weightGrams', 'Peso bruto (g)', {}, 30000)}
+      ${dimensions.map(([key, label]) => numericField(key, `${label} externo (cm)`, {}, 100)).join('')}
+    </div>
+    <button type="submit" class="ghost-btn">Salvar referência</button>
+  </form>`;
+  const form = referenceEditor.querySelector('form');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    const fields = Object.fromEntries(new FormData(form));
+    const body = { cep: fields.cep.trim(), service: fields.service, priceCents: Math.round(Number(fields.price) * 100) };
+    for (const key of ['days', 'weightGrams', ...dimensions.map(([key]) => key)]) body[key] = Number(fields[key]);
+    try {
+      const result = await api(referenceEndpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      renderReferences(result.references);
+      report('Referência salva.');
+    } catch (error) {
+      report(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 async function load() {
   if (getSession()?.user?.role !== 'admin') return;
   panel.hidden = false;
   try {
-    const { products, boxes, correiosConfigured } = await api(endpoint);
+    const { products, boxes, correiosConfigured, shippingReferences } = await api(endpoint);
     document.getElementById('shippingPackagingStatus').textContent = correiosConfigured
       ? 'Credenciais dos Correios configuradas.'
-      : 'A cotação de entrega precisa das credenciais dos Correios.';
+      : 'As referências à vista aparecem como estimativas no carrinho.';
+    setupReferenceForm();
+    renderReferences(shippingReferences ?? []);
     renderProducts(products);
     renderBoxes(boxes);
     editBox();

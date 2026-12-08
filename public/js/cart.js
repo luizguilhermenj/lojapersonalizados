@@ -13,6 +13,7 @@ const totalValue = document.getElementById('totalValue');
 const cep = document.getElementById('cepInput');
 const quoteButton = document.getElementById('quoteShippingBtn');
 const options = document.getElementById('shippingOptions');
+const estimatePanel = document.getElementById('shippingEstimate');
 const address = document.getElementById('deliveryAddress');
 const checkout = document.getElementById('checkoutBtn');
 const feedback = document.getElementById('cartFeedback');
@@ -64,6 +65,7 @@ function invalidateQuote() {
   quote = null;
   selectedShipping = null;
   options.replaceChildren();
+  estimatePanel.hidden = true;
   updateTotals();
 }
 
@@ -151,6 +153,22 @@ function requestItems(cart) {
   return cart.map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
 }
 
+function renderEstimate(result) {
+  const parcel = result.packageSummary;
+  estimatePanel.hidden = !parcel || !result.notice;
+  if (estimatePanel.hidden) return;
+  const { lengthCm, widthCm, heightCm, weightGrams } = parcel;
+  const weight = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(weightGrams / 1000);
+  const quotes = (result.estimates ?? []).map(({ service, price, days }) =>
+    `<li>${escapeHtml(service)} · ${BRL.format(price)} · até ${days} ${days === 1 ? 'dia útil' : 'dias úteis'} após postagem</li>`);
+  estimatePanel.innerHTML = `
+    <strong>${quotes.length ? 'Frete estimado' : 'Frete sob consulta'}</strong>
+    ${quotes.length ? `<ul>${quotes.join('')}</ul>` : ''}
+    <small>Caixa ${parcel.estimated ? 'estimada' : 'calculada'}: ${lengthCm} × ${widthCm} × ${heightCm} cm · ${weight} kg</small>
+    <a href="https://www2.correios.com.br/sistemas/precosprazos/" target="_blank" rel="noopener">Simular nos Correios (origem 86041-346)</a>
+  `;
+}
+
 async function calculateQuote(preferredShippingId = selectedShipping?.id ?? preferredDelivery, requestedCoupon = appliedCoupon) {
   clearTimeout(quoteTimer);
   if (openingCheckout || !readCart().length) return;
@@ -166,6 +184,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
     });
     if (revision !== quoteRevision) return;
     quote = result;
+    renderEstimate(result);
     appliedCoupon = result.couponCode || '';
     couponInput.value = appliedCoupon;
     options.innerHTML = quote.options.map(option => `<label class="shipping-option">
