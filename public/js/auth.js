@@ -1,7 +1,7 @@
 import { api, setSession, getSession, getDashboardPath } from '/js/app.js';
 
 const requested = new URLSearchParams(location.search).get('next') || '';
-const next = ['/pages/carrinho.html', '/pages/pedidos.html'].includes(requested)
+const next = ['/pages/carrinho.html', '/pages/carrinho.html?melhor-envio=sandbox', '/pages/pedidos.html'].includes(requested)
   || /^\/pages\/resultado\.html\?order_id=[a-f0-9-]{36}(?:&payment_id=\d{1,24})?$/i.test(requested)
   ? requested : '';
 

@@ -1,5 +1,6 @@
 import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays, isCartStorageEvent } from '/js/app.js';
 
+const sandboxShipping = new URLSearchParams(location.search).get('melhor-envio') === 'sandbox';
 const cartItems = document.getElementById('cartItems');
 const couponForm = document.getElementById('couponForm');
 const couponInput = document.getElementById('couponInput');
@@ -34,7 +35,7 @@ const returnDraftKey = 'artize_cart_login_draft';
 
 function goToLogin() {
   sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id, coupon: appliedCoupon }));
-  location.assign(loginPath('/pages/carrinho.html'));
+  location.assign(loginPath(sandboxShipping ? '/pages/carrinho.html?melhor-envio=sandbox' : '/pages/carrinho.html'));
 }
 
 function showMessage(message, style = '') {
@@ -133,8 +134,10 @@ cartItems.addEventListener('click', event => {
 cep.addEventListener('input', () => {
   const digits = cep.value.replace(/\D/g, '').slice(0, 8);
   cep.value = digits.length > 5 ? digits.slice(0, 5) + '-' + digits.slice(5) : digits;
-  if (digits.length === 8) sessionStorage.setItem(destinationKey, cep.value);
-  else sessionStorage.removeItem(destinationKey);
+  if (!sandboxShipping) {
+    if (digits.length === 8) sessionStorage.setItem(destinationKey, cep.value);
+    else sessionStorage.removeItem(destinationKey);
+  }
   showMessage('');
   recalculateCart();
 });
@@ -155,7 +158,7 @@ function requestItems(cart) {
 
 function renderEstimate(result) {
   const parcel = result.packageSummary;
-  estimatePanel.hidden = !parcel || !result.notice;
+  estimatePanel.hidden = sandboxShipping || !parcel || !result.notice;
   if (estimatePanel.hidden) return;
   const { lengthCm, widthCm, heightCm, weightGrams } = parcel;
   const weight = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(weightGrams / 1000);
@@ -177,7 +180,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
   updateTotals();
   showMessage('Calculando frete…');
   try {
-    const result = await api('/api/shipping/quote', {
+    const result = await api(sandboxShipping ? '/api/melhor-envio/quote' : '/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cep: cep.value, items: requestItems(readCart()), coupon: requestedCoupon })
@@ -189,6 +192,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
     couponInput.value = appliedCoupon;
     options.innerHTML = quote.options.map(option => `<label class="shipping-option">
       <input type="radio" name="shipping" value="${escapeHtml(option.id)}">
+      ${option.logo ? `<img src="${escapeHtml(option.logo)}" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <div><strong>${escapeHtml(option.label)} · ${BRL.format(option.price)}</strong>
       <small>${escapeHtml(option.regionLabel)} • até ${option.days} dias úteis</small></div>
     </label>`).join('');
@@ -296,6 +300,7 @@ review.addEventListener('close', async () => {
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
     address: address.hidden ? null : formAddress,
     quotedProductionDays: quote.productionDays,
+    ...(sandboxShipping && { quotedShippingDays: selectedShipping.days }),
     coupon: appliedCoupon,
     quotedTotal: Math.round((quote.subtotal - quote.discount + selectedShipping.price) * 100)
   });
@@ -312,6 +317,10 @@ review.addEventListener('close', async () => {
     const data = await api('/api/checkout/create-preference', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: payload
     });
+    if (sandboxShipping && data.sandbox === true) {
+      showMessage(`Teste Sandbox validado. Total de ${BRL.format(data.total)} com ${data.shipping.label}.`, 'success');
+      return;
+    }
     sessionStorage.setItem(`artize_checkout_cart:${data.orderId}`, JSON.stringify({ userId: session.user.id, items: requestItems(cart) }));
     const url = safeCheckoutUrl(data.checkoutUrl);
     if (!url) throw new Error('O endereço do Mercado Pago está indisponível.');
@@ -331,7 +340,12 @@ review.addEventListener('close', async () => {
   }
 });
 
-const savedDestination = sessionStorage.getItem(destinationKey);
+const savedDestination = sandboxShipping ? '19802-001' : sessionStorage.getItem(destinationKey);
+if (sandboxShipping) {
+  const banner = document.getElementById('sandboxShippingNotice');
+  banner.hidden = false;
+  document.getElementById('confirmCheckout').textContent = 'Validar total Sandbox';
+}
 if (/^\d{5}-\d{3}$/.test(savedDestination ?? '')) cep.value = savedDestination;
 renderCart();
 const returnDraft = sessionStorage.getItem(returnDraftKey);

@@ -80,6 +80,17 @@ async function testCheckout(t, backend) {
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
       if (url.hostname.endsWith('.neon.tech')) return realFetch(${JSON.stringify(databaseEndpoint)}, options);
+      if (url.hostname === 'sandbox.melhorenvio.com.br') {
+        if (url.pathname === '/oauth/token') return Response.json({
+          access_token: 'sandbox-fixture', refresh_token: 'refresh-fixture', expires_in: 3600
+        });
+        const { from, to, package: parcel } = JSON.parse(options.body);
+        if (from.postal_code !== '86041346' || ![0.5, 0.92].includes(parcel.weight)) throw new Error('Invalid Sandbox parcel');
+        if (to.postal_code === '19802002') return Response.json([]);
+        if (to.postal_code === '19802003') throw new DOMException('Timeout fixture', 'TimeoutError');
+        return Response.json([{ id: 88, name: 'Entrega', price: parcel.weight > 0.5 ? '24.90' : '14.90',
+          delivery_time: 3, company: { id: 2, name: 'Transportadora fixture' } }]);
+      }
       if (url.hostname === 'apihom.correios.com.br') {
         const body = JSON.parse(options.body);
         if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
@@ -129,6 +140,8 @@ async function testCheckout(t, backend) {
         STORE_DATA_DIR: database ? '' : path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
         STORE_ADMIN_PASSWORD: 'fixture-admin-password', STORE_PRODUCTION_DAYS: '3', MP_ACCESS_TOKEN: 'provider-fixture',
         MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
+        MELHOR_ENVIO_ENABLED: 'true', MELHOR_ENVIO_ENV: 'sandbox', MELHOR_ENVIO_CLIENT_ID: 'test',
+        MELHOR_ENVIO_CLIENT_SECRET: 'fixture-secret', MELHOR_ENVIO_REDIRECT_URI: 'https://artize.example/api/melhor-envio/callback',
         CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
         CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
         CORREIOS_PAC: '03298', CORREIOS_SEDEX: '03220'
@@ -168,6 +181,43 @@ async function testCheckout(t, backend) {
   const admin = await request('/api/auth/login', { body: { email: 'admin@example.test', password: 'fixture-admin-password' } }).then(r => r.json());
   const [art] = await request('/api/caneca-ceramica-arts').then(r => r.json());
   const items = [{ productId: 'caneca-ceramica', variationId: art.id, quantity: 2 }];
+  if (database) {
+    const connect = await request('/api/admin/melhor-envio/authorize', { method: 'POST', token: admin.token });
+    assert.equal(connect.status, 200);
+    const cookie = connect.headers.get('set-cookie').split(';')[0];
+    const state = new URL((await connect.json()).url).searchParams.get('state');
+    const callback = await fetch(base + `/api/melhor-envio/callback?state=${state}&code=fixture`, { headers: { cookie }, redirect: 'manual' });
+    assert.match(callback.headers.get('location'), /conectado/);
+
+    const endpoint = '/api/melhor-envio/quote';
+    const input = { items, cep: '19802001' };
+    assert.equal((await request(endpoint, { body: input, token })).status, 403);
+    const preview = await request(endpoint, { body: input, token: admin.token }).then(r => r.json());
+    assert.equal(preview.options[0].price, 24.9);
+    const single = await request(endpoint, { body: { ...input, items: [{ ...items[0], quantity: 1 }] }, token: admin.token }).then(r => r.json());
+    // With a registered box, one protected mug plus the box weighs 500 g.
+    assert.equal(single.options[0].price, 14.9);
+    const attempt = { ...input, shippingId: preview.options[0].id, quotedShippingDays: 3,
+      quotedTotal: Math.round((preview.subtotal + 24.9) * 100),
+      address: { street: 'Teste', number: '1', district: 'Centro', city: 'Assis' } };
+    const checkout = (body, authToken = admin.token) => request('/api/checkout/create-preference', {
+      body, token: authToken, headers: { 'Idempotency-Key': randomUUID() }
+    });
+    assert.equal((await checkout(attempt, token)).status, 403);
+    assert.equal((await checkout({ ...attempt, quotedShippingDays: 2 })).status, 409);
+    assert.equal((await checkout({ ...attempt, quotedTotal: attempt.quotedTotal - 1 })).status, 409);
+    const validated = await checkout(attempt).then(r => r.json());
+    assert.equal(validated.sandbox, true);
+    assert.equal(validated.total, attempt.quotedTotal / 100);
+    assert.equal(validated.checkoutUrl, undefined);
+    assert.equal((await request('/api/orders/my', { token: admin.token }).then(r => r.json())).length, 0);
+    for (const [cep, message] of [['19802002', /Nenhuma modalidade/], ['19802003', /demorou/]]) {
+      const result = await request(endpoint, { body: { ...input, cep }, token: admin.token }).then(r => r.json());
+      assert.deepEqual(result.options, []);
+      assert.match(result.notice, message);
+    }
+    assert.equal((await request(endpoint, { body: { ...input, cep: '123' }, token: admin.token })).status, 400);
+  }
   const { subtotal, options, state } = await request('/api/shipping/quote', { body: { items, cep: '68000-000' } }).then(r => r.json());
   const shipping = options.find(option => option.id === 'pac');
   assert.equal(state, 'PA');

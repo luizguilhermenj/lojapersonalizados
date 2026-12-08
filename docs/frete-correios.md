@@ -37,3 +37,9 @@ O checkout refaz a cotação no servidor e guarda o volume cotado no pedido. O p
 ## Conferência antes de ativar
 
 Com as medidas e o cartão da loja, confira uma unidade, várias unidades e um pedido misto. Compare a cotação e o peso bruto com os mesmos dados no canal do contrato. O [calculador público dos Correios](https://www2.correios.com.br/sistemas/precosprazos/) também permite conferir a influência de peso e dimensões no varejo. O contrato da loja pode ter preços diferentes.
+
+## Melhor Envio Sandbox
+
+Configure as variáveis `MELHOR_ENVIO_*` conforme `.env.example`. Mantenha `STORE_DATA_BACKEND=neon` e cadastre o callback exato no aplicativo Sandbox. O código aceita somente o host Sandbox. Os tokens são cifrados usando uma chave derivada do segredo do aplicativo. Após rotacionar o Client Secret, conecte a conta novamente.
+
+Entre em **Admin → Frete e caixas → Melhor Envio Sandbox**, conecte o aplicativo e use **Testar itens do carrinho**. A configuração de transportadoras é preenchida a partir das cotações de teste. O destino inicial é Assis/SP, CEP 19802-001. Alterar o CEP, os itens ou as quantidades recalcula a caixa e a cotação. A validação final no Sandbox recalcula o total e o prazo sem criar pedido ou pagamento.

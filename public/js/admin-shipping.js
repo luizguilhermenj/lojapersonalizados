@@ -195,3 +195,67 @@ async function load() {
 }
 
 load();
+
+async function loadMelhorEnvio() {
+  if (getSession()?.user?.role !== 'admin') return;
+  const panel = document.getElementById('melhorEnvioPanel');
+  const status = document.getElementById('melhorEnvioStatus');
+  const controls = document.getElementById('melhorEnvioControls');
+  const form = document.getElementById('melhorEnvioSettings');
+  const connect = document.getElementById('melhorEnvioConnect');
+  const companies = document.getElementById('melhorEnvioCompanies');
+  const endpoint = '/api/admin/melhor-envio';
+  const outcome = new URLSearchParams(location.search).get('melhor-envio');
+  if (outcome) panel.open = true;
+  const showStatus = data => {
+    status.textContent = data.configured
+      ? (data.connected ? 'Conta Sandbox conectada.' : 'Conecte a conta Sandbox para testar as cotações.')
+      : 'Configure as variáveis Sandbox no Render.';
+    controls.hidden = !data.configured;
+    form.elements.enabled.checked = data.options.enabled;
+    form.elements.correios.checked = data.options.correios;
+    form.elements.originCep.value = data.options.originCep;
+    form.elements.productionExtraDays.value = data.options.productionExtraDays;
+    companies.querySelectorAll('label').forEach(label => label.remove());
+    for (const company of data.companies) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = company.id;
+      input.checked = !data.options.blockedCompanies.includes(company.id);
+      label.append(input, ' ' + company.name);
+      companies.append(label);
+    }
+  };
+  try {
+    showStatus(await api(endpoint));
+    if (outcome === 'falha') status.textContent = 'Não foi possível concluir a autorização. Tente conectar novamente.';
+  } catch (error) { status.textContent = error.message; }
+  connect.onclick = async () => {
+    connect.disabled = true;
+    try {
+      const { url } = await api(endpoint + '/authorize', { method: 'POST' });
+      location.assign(url);
+    } catch (error) {
+      status.textContent = error.message;
+      connect.disabled = false;
+    }
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      showStatus(await api(endpoint, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: form.elements.enabled.checked, correios: form.elements.correios.checked,
+          originCep: form.elements.originCep.value.replace(/\D/g, ''),
+          productionExtraDays: form.elements.productionExtraDays.valueAsNumber,
+          blockedCompanies: [...companies.querySelectorAll('input:not(:checked)')].map(input => input.value) })
+      }));
+      status.textContent += ' Configuração salva.';
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  };
+}
+loadMelhorEnvio();
