@@ -256,6 +256,7 @@ async function validateCart(items) {
   });
 }
 const correios = createCorreios();
+const shippingEstimates = readJson(path.join(DATA_DIR, 'shipping-estimates.json'));
 let filePackaging;
 if (process.env.CORREIOS_EMBALAGENS_FILE) {
   try {
@@ -268,8 +269,11 @@ if (process.env.CORREIOS_EMBALAGENS_FILE) {
 function activePackaging(settings) {
   const registered = settings.correiosPackaging;
   const products = { ...filePackaging?.products };
+  for (const [id, estimate] of Object.entries(shippingEstimates)) {
+    if (!Object.hasOwn(products, id)) products[id] = protectProduct(estimate);
+  }
   for (const [id, item] of Object.entries(registered?.products ?? {})) {
-    const protectedItem = protectProduct(item, products[id]);
+    const protectedItem = protectProduct({ ...item, fragile: item.fragile ?? shippingEstimates[id]?.fragile }, filePackaging?.products[id]);
     if (protectedItem) products[id] = protectedItem;
     else delete products[id];
   }
@@ -1004,7 +1008,7 @@ app.get('/api/admin/shipping-packaging', auth, adminOnly, route(async (req, res)
   const settings = await commerceSettings();
   res.json({
     products: readJson(FILES.products).map(({ id, name }) => ({
-      id, name, measurement: settings.correiosPackaging?.products?.[id] ?? null
+      id, name, measurement: settings.correiosPackaging?.products?.[id] ?? (Object.hasOwn(filePackaging?.products ?? {}, id) ? null : shippingEstimates[id] ?? null)
     })),
     boxes: activePackaging(settings).boxes,
     correiosConfigured: correios.configured
@@ -1016,13 +1020,29 @@ app.put('/api/admin/shipping-packaging/products/:id', auth, adminOnly, route(asy
   if (!readJson(FILES.products).some(product => product.id === id)) {
     return res.status(404).json({ error: 'Produto não encontrado.' });
   }
-  const { weightGrams, stackable = true } = req.body || {};
+  const { weightGrams, stackable = true, fragile = shippingEstimates[id]?.fragile ?? false, estimated = false } = req.body || {};
   const measurements = Object.fromEntries(packagingDimensions.map(key => [key, req.body?.[key] ?? null]));
   if (!Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 30000 || typeof stackable !== 'boolean'
-    || Object.values(measurements).some(value => value !== null && (!Number.isSafeInteger(value) || value < 1 || value > 97))) {
-    return res.status(400).json({ error: 'Informe o peso em gramas e, quando disponíveis, medidas inteiras entre 1 e 97 cm.' });
+    || typeof fragile !== 'boolean' || typeof estimated !== 'boolean'
+    || Object.values(measurements).some(value => value !== null && (!Number.isFinite(value) || value < 1 || value > 97))) {
+    return res.status(400).json({ error: 'Informe o peso em gramas e, quando disponíveis, medidas entre 1 e 97 cm.' });
   }
   const item = { weightGrams, ...measurements, stackable };
+  if (req.body?.fragile != null) item.fragile = fragile;
+  if (estimated) item.estimated = true;
+  for (const [key, medium] of [['protected', 'com plástico-bolha'], ['individual', 'com caixa individual']]) {
+    const supplied = req.body?.[key];
+    if (supplied == null) continue;
+    const baseline = key === 'individual' ? protectProduct(item, filePackaging?.products[id]) : item;
+    const fields = [...packagingDimensions, 'weightGrams'];
+    const valid = baseline && fields.every(field => Number.isSafeInteger(supplied[field])
+      && supplied[field] >= Math.max(1, baseline[field] ?? 1) && supplied[field] <= (field === 'weightGrams' ? 30000 : 100));
+    if (!valid || (key === 'individual' && (supplied.lengthCm < 11 || supplied.widthCm < 6
+      || packagingDimensions.reduce((total, field) => total + supplied[field], 0) > 200))) {
+      return res.status(400).json({ error: `Confira o peso e as medidas inteiras do produto ${medium}.` });
+    }
+    item[key] = Object.fromEntries(fields.map(field => [field, supplied[field]]));
+  }
   await mutateData('commerce', settings => {
     settings.correiosPackaging ??= {};
     settings.correiosPackaging.products ??= {};
@@ -1038,6 +1058,7 @@ app.put('/api/admin/shipping-packaging/boxes/:id', auth, adminOnly, route(async 
   }
   const fields = [...packagingDimensions, 'innerLengthCm', 'innerWidthCm', 'innerHeightCm', 'weightGrams'];
   const box = { id, ...Object.fromEntries(fields.map(key => [key, req.body?.[key]])) };
+  if (req.body?.includesItemProtection != null) box.includesItemProtection = req.body.includesItemProtection;
   if (!Number.isSafeInteger(box.weightGrams) || box.weightGrams >= 30000) {
     return res.status(400).json({ error: 'Informe o peso da caixa com a proteção, em gramas.' });
   }

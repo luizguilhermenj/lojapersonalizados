@@ -80,3 +80,47 @@ test('consulta lotes, descarta serviço incompleto, reaproveita token e cotaçã
   assert.deepEqual(batchSizes, [100, 2]);
   assert.deepEqual(await createCorreios({ env: {}, fetcher }).quote('68000000', parcels), []);
 });
+
+test('cota estimativas individuais e agrupadas com medidas externas e tara única', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const estimates = JSON.parse(await readFile(new URL('../data/shipping-estimates.json', import.meta.url)));
+  const catalog = Object.fromEntries(Object.entries(estimates).map(([id, entry]) => [id, protectProduct(entry)]));
+  const one = packCart([cart('caneca-chopp', 1)], { products: catalog, boxes: [] });
+  const grouped = validatePackaging({
+    products: catalog,
+    boxes: [{
+      id: 'caixa-mista', lengthCm: 26, widthCm: 23, heightCm: 34,
+      innerLengthCm: 25, innerWidthCm: 22, innerHeightCm: 33, weightGrams: 150, includesItemProtection: false
+    }]
+  });
+  const double = packCart([cart('caneca-chopp', 2)], grouped);
+  const mixed = packCart([cart('caneca-chopp', 1), cart('squeeze-termico-bambu', 1)], grouped);
+  assert.equal(double.length, 1);
+  assert.equal(mixed.length, 1);
+  assert.deepEqual(mixed[0].products, { 'caneca-chopp': 1, 'squeeze-termico-bambu': 1 });
+  assert.equal(double[0].fragile, true);
+  assert.equal(double[0].estimated, true);
+  const previousBox = { ...grouped.boxes[0], includesItemProtection: true };
+  assert.equal(packCart([cart('caneca-chopp', 2)], { ...grouped, boxes: [previousBox] })[0].weightGrams, 1530);
+  assert.equal(packCart([cart('caneca-chopp', 2)], { products: catalog, boxes: [] }).length, 2);
+
+  const sent = [];
+  const correios = createCorreios({
+    env: { CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123', CORREIOS_PAC: '03298' },
+    fetcher: async (url, options) => {
+      const input = JSON.parse(options.body);
+      if (url.includes('/token/')) return Response.json({ token: 'fixture' });
+      if (url.includes('/prazo/')) return Response.json([{ coProduto: '03298', prazoEntrega: 5, entregaDomiciliar: 'S' }]);
+      sent.push(...input.parametrosProduto.map(row => [row.comprimento, row.largura, row.altura, row.psObjeto]));
+      return Response.json(input.parametrosProduto.map(row => ({ ...row, pcFinal: '19,90' })));
+    }
+  });
+  for (const parcels of [one, double, mixed]) {
+    assert.equal((await correios.quote('19801001', parcels))[0].price, 19.9);
+  }
+  assert.deepEqual(sent, [
+    ['17', '13', '20', '900'],
+    ['26', '23', '34', '1610'],
+    ['26', '23', '34', '1240']
+  ]);
+});

@@ -42,9 +42,10 @@ function orderPackaging(order) {
     const size = `${box.lengthCm} × ${box.widthCm} × ${box.heightCm} cm`;
     const contents = Object.entries(box.products ?? {}).map(([id, quantity]) =>
       `${quantity} × ${order.items.find(item => item.productId === id)?.name?.split(' • ')[0] ?? id}`).join(', ');
-    const description = box.boxId ? `Caixa ${box.boxId} · ${size} externos · ${box.weightGrams} g com embalagem`
+    const label = box.boxId?.startsWith('individual-') ? 'Caixa individual estimada' : `Caixa ${box.boxId}`;
+    const description = box.boxId ? `${label} · ${size} externos · ${box.weightGrams} g com embalagem`
       : `${size} internos mínimos · ${box.weightGrams} g em produtos`;
-    return `<li>${escapeHtml([description, contents].filter(Boolean).join(' · '))}</li>`;
+    return `<li>${escapeHtml([description, box.fragile && 'Frágil', box.estimated && 'Medidas estimadas', contents].filter(Boolean).join(' · '))}</li>`;
   }).join('')}</ul></div>`;
 }
 

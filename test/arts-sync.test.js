@@ -109,6 +109,7 @@ test('HTTP endpoint requires authentication and admin role; public API preserves
   await fs.symlink(fileURLToPath(new URL('node_modules', root)), path.join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   await fs.mkdir(path.join(dir, 'data'));
   await fs.copyFile(new URL('data/product-arts.json', root), path.join(dir, 'data', 'product-arts.json'));
+  await fs.copyFile(new URL('data/shipping-estimates.json', root), path.join(dir, 'data', 'shipping-estimates.json'));
   const fixtures = {
     users: [{ id: 'admin', role: 'admin', lastAdminSeenAt: null }, { id: 'buyer', role: 'customer' }],
     sessions: [{ userId: 'admin', token: 'admin-test', createdAt: new Date().toISOString() }, { userId: 'buyer', token: 'buyer-test', createdAt: new Date().toISOString() }], orders: [], products: []

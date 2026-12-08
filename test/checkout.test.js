@@ -593,6 +593,13 @@ async function testCheckout(t, backend) {
   assert.equal(persistedOrder.shipping.parcels[0].boxId, 'test-box');
   const storedPackaging = await request(packagingPath, { token: admin.token }).then(r => r.json());
   assert.deepEqual(storedPackaging.products.find(item => item.id === 'caneca-ceramica').measurement, { ...measure, stackable: true });
+  const initialChopp = storedPackaging.products.find(item => item.id === 'caneca-chopp').measurement;
+  assert.equal(initialChopp.estimated, true);
+  assert.equal(initialChopp.heightCm, 15.1);
+  assert.equal(initialChopp.protected.weightGrams, 730);
+  assert.equal(initialChopp.individual.weightGrams, 900);
+  assert.equal(initialChopp.fragile, true);
+  assert.equal((await putPackaging(`${packagingPath}/products/caneca-chopp`, initialChopp)).status, 200);
   assert.deepEqual(storedPackaging.boxes, [{ id: 'caixa-p', ...box }]);
   const adminOrders = await request('/api/admin/orders', { token: admin.token }).then(r => r.json());
   const recommendation = adminOrders.orders.find(order => order.id === personalId).suggestedBoxes;
