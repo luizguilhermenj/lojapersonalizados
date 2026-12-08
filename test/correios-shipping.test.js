@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCorreios, packCart, validatePackaging } from '../lib/correios-shipping.js';
+import { createCorreios, packCart, protectProduct, suggestCartBoxes, validatePackaging } from '../lib/correios-shipping.js';
 
 const boxes = [
   { id: 'P', lengthCm: 16, widthCm: 15, heightCm: 15, innerLengthCm: 15, innerWidthCm: 14, innerHeightCm: 14, weightGrams: 100 },
@@ -30,6 +30,17 @@ test('mede caixa externa, inclui tara e separa volumes sem exceder capacidade', 
   assert.equal(packCart([cart('caneca', 2)], limited).length, 2);
   assert.throws(() => validatePackaging({ boxes: [{ ...boxes[0], lengthCm: 101 }], products }));
   assert.throws(() => validatePackaging({ boxes: [{ ...boxes[0], innerLengthCm: 17 }], products }));
+});
+
+test('sugere dimensões internas com folga e usa caixas reais para cotação', () => {
+  const protectedMug = protectProduct(products.caneca);
+  const packaging = validatePackaging({ boxes, products: { caneca: protectedMug } });
+  assert.deepEqual(suggestCartBoxes([cart('caneca', 2)], packaging), [
+    { lengthCm: 16, widthCm: 15, heightCm: 28, weightGrams: 900, products: { caneca: 2 } }
+  ]);
+  assert.deepEqual(packCart([cart('caneca', 2)], packaging).map(parcel => parcel.boxId), ['M', 'M']);
+  assert.equal(protectProduct({ weightGrams: 410 }), null);
+  assert.equal(protectProduct({ weightGrams: 410 }, products.caneca).lengthCm, 12);
 });
 
 test('consulta lotes, descarta serviço incompleto, reaproveita token e cotação', async () => {

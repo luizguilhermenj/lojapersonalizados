@@ -49,3 +49,9 @@
 .production-product {display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px}
 .production-product label {display:grid;gap:4px;flex:1;min-width:min(15rem,100%)}
 .production-product input {width:9rem;max-width:100%}
+
+#shippingPackagingPanel { scroll-margin-top: 160px; }
+.shipping-package-form { padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; }
+.shipping-package-form > button { justify-self: start; }
+.shipping-package-fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
+.shipping-package-fields .field { width: 100%; min-width: 0; }

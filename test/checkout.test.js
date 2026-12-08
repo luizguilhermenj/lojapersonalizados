@@ -567,6 +567,21 @@ async function testCheckout(t, backend) {
   }
 
   assert.equal((await changeDeadline(9)).status, 200);
+  const packagingPath = '/api/admin/shipping-packaging';
+  const productPath = `${packagingPath}/products/caneca-ceramica`;
+  const putPackaging = (url, body, authToken = admin.token) => request(url, { method: 'PUT', token: authToken, body });
+  assert.equal((await putPackaging(productPath, { weightGrams: 420 }, another)).status, 403);
+  assert.equal((await putPackaging(productPath, { weightGrams: 0 })).status, 400);
+  assert.equal((await putPackaging(productPath, { weightGrams: 420 })).status, 200);
+  const measure = { weightGrams: 420, lengthCm: 9, widthCm: 8, heightCm: 7 };
+  assert.equal((await putPackaging(productPath, measure)).status, 200);
+  const box = {
+    weightGrams: 80, lengthCm: 16, widthCm: 14, heightCm: 15,
+    innerLengthCm: 15, innerWidthCm: 13, innerHeightCm: 14
+  };
+  assert.equal((await putPackaging(`${packagingPath}/boxes/caixa-p`, { ...box, innerWidthCm: 99 })).status, 400);
+  assert.equal((await putPackaging(`${packagingPath}/boxes/caixa-p`, box)).status, 200);
+  assert.equal((await request(`${packagingPath}/boxes/test-box`, { method: 'DELETE', token: admin.token })).status, 200);
   const exited = once(child, 'exit');
   child.kill();
   await exited;
@@ -575,6 +590,17 @@ async function testCheckout(t, backend) {
   const persistedOrder = persisted.orders.find(order => order.id === checkout.orderId);
   assert.equal(persistedOrder.trackingCode, 'AA123456789BR');
   assert.equal(persistedOrder.productionDays, 3);
+  assert.equal(persistedOrder.shipping.parcels[0].boxId, 'test-box');
+  const storedPackaging = await request(packagingPath, { token: admin.token }).then(r => r.json());
+  assert.deepEqual(storedPackaging.products.find(item => item.id === 'caneca-ceramica').measurement, { ...measure, stackable: true });
+  assert.deepEqual(storedPackaging.boxes, [{ id: 'caixa-p', ...box }]);
+  const adminOrders = await request('/api/admin/orders', { token: admin.token }).then(r => r.json());
+  const recommendation = adminOrders.orders.find(order => order.id === personalId).suggestedBoxes;
+  assert.equal(recommendation.length, 2);
+  assert.equal(recommendation[0].boxId, 'caixa-p');
+  const newQuote = await request('/api/shipping/quote', { body: { cep: '19801001', items } }).then(r => r.json());
+  assert.ok(newQuote.options.some(option => option.id === 'pac'));
+
   const storedDeadlines = await request(deadlines, { token: admin.token }).then(r => r.json());
   assert.equal(storedDeadlines.items.find(item => item.id === 'caneca-ceramica').productionDays, 9);
   const storedCommerce = await request(commerce, { token: admin.token }).then(r => r.json());

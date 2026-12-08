@@ -43,7 +43,7 @@
     <a class="back-link" href="/pages/home.html">← Voltar para loja</a>
 
     <header class="admin-page-heading"><div><p class="admin-eyebrow">Área de gestão</p><h1>Painel administrativo</h1><p>Pedidos e identidade da loja em um só lugar.</p></div><a class="ghost-btn" href="/pages/pedidos.html">Visão do cliente</a></header>
-    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#commercePanel">Preços e cupons</a><a href="#productionPanel">Prazos de confecção</a><a href="#appearancePanel">Aparência e Temas</a></nav>
+    <nav class="admin-section-nav" aria-label="Seções do painel"><a href="#ordersPanel">Pedidos</a><a href="#commercePanel">Preços e cupons</a><a href="#productionPanel">Prazos de confecção</a><a href="#shippingPackagingPanel">Frete e caixas</a><a href="#appearancePanel">Aparência e Temas</a></nav>
     <section class="card" id="ordersPanel" aria-labelledby="ordersTitle">
       <div class="section-head">
         <div>
@@ -91,6 +91,20 @@
       <p id="productionDefault"></p>
       <div class="stack compact" id="productionProducts"></div>
       <p class="feedback" role="status" id="productionFeedback"></p>
+    </section>
+
+    <section class="card" id="shippingPackagingPanel" hidden aria-labelledby="shippingPackagingTitle">
+      <h2 id="shippingPackagingTitle">Frete e caixas</h2>
+      <p>Informe o peso em gramas. Você pode deixar as medidas em branco até medir o produto. Arredonde as medidas para cima.</p>
+      <p>O cálculo acrescenta 3 cm a cada dimensão do produto (1,5 cm de cada lado) para o plástico-bolha.</p>
+      <p id="shippingPackagingStatus"></p>
+      <h3>Peso e medidas dos produtos</h3>
+      <div id="shippingProducts" class="stack"></div>
+      <h3>Caixas para postagem</h3>
+      <p>Cadastre as medidas internas e externas em centímetros. No peso, inclua a caixa e o material de proteção.</p>
+      <div id="shippingBoxes" class="stack"></div>
+      <div id="shippingBoxForm"></div>
+      <p class="feedback" role="status" id="shippingPackagingFeedback"></p>
     </section>
 
     <section id="appearancePanel" class="card" hidden aria-labelledby="appearanceTitle">
@@ -163,6 +177,7 @@
   <script type="module" src="/js/admin.js"></script>
   <script type="module" src="/js/admin-production.js"></script>
   <script type="module" src="/js/admin-commerce.js"></script>
+  <script type="module" src="/js/admin-shipping.js"></script>
   <script type="module" src="/js/admin-themes.js"></script>
 <!-- artize:footer -->
 <footer class="site-footer" id="siteFooter">
