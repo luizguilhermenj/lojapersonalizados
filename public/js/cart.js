@@ -26,6 +26,9 @@ let quoteRevision = 0;
 let openingCheckout = false;
 let quotePending = false;
 let appliedCoupon = '';
+let quoteTimer;
+let preferredDelivery;
+const destinationKey = 'artize_shipping_destination';
 const returnDraftKey = 'artize_cart_login_draft';
 
 function goToLogin() {
@@ -54,6 +57,7 @@ function updateTotals() {
 }
 
 function invalidateQuote() {
+  clearTimeout(quoteTimer);
   quoteRevision++;
   quotePending = false;
   if (review.open) review.close('edit');
@@ -61,6 +65,15 @@ function invalidateQuote() {
   selectedShipping = null;
   options.replaceChildren();
   updateTotals();
+}
+
+function recalculateCart() {
+  invalidateQuote();
+  if (openingCheckout || !readCart().length || !/^\d{5}-\d{3}$/.test(cep.value)) return;
+  quotePending = true;
+  updateTotals();
+  showMessage('Recalculando frete…');
+  quoteTimer = setTimeout(() => calculateQuote(preferredDelivery), 350);
 }
 
 function changeQuantity(key, delta) {
@@ -71,9 +84,10 @@ function changeQuantity(key, delta) {
     showMessage('Limite de 100 unidades por carrinho.', 'error');
     return;
   }
-  item.quantity = Math.max(1, item.quantity + delta);
+  if (delta < 0 && item.quantity === 1) return;
+  item.quantity += delta;
   writeCart(cart);
-  invalidateQuote();
+  recalculateCart();
   renderCart();
   const action = delta > 0 ? '.increase' : '.decrease';
   [...cartItems.querySelectorAll(action)].find(button => button.dataset.key === key)?.focus({ preventScroll: true });
@@ -108,7 +122,7 @@ cartItems.addEventListener('click', event => {
   showMessage('');
   if (action === 'remove') {
     removeFromCart(key);
-    invalidateQuote();
+    recalculateCart();
     renderCart();
   } else {
     changeQuantity(key, action === 'increase' ? 1 : -1);
@@ -117,17 +131,19 @@ cartItems.addEventListener('click', event => {
 cep.addEventListener('input', () => {
   const digits = cep.value.replace(/\D/g, '').slice(0, 8);
   cep.value = digits.length > 5 ? digits.slice(0, 5) + '-' + digits.slice(5) : digits;
-  invalidateQuote();
+  if (digits.length === 8) sessionStorage.setItem(destinationKey, cep.value);
+  else sessionStorage.removeItem(destinationKey);
   showMessage('');
+  recalculateCart();
 });
 window.addEventListener('storage', event => {
   if (!isCartStorageEvent(event)) return;
-  invalidateQuote();
+  recalculateCart();
   renderCart();
 });
 window.addEventListener('pageshow', event => {
   if (!event.persisted) return;
-  invalidateQuote();
+  recalculateCart();
   renderCart();
 });
 
@@ -135,7 +151,8 @@ function requestItems(cart) {
   return cart.map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
 }
 
-async function calculateQuote(preferredShippingId = selectedShipping?.id, requestedCoupon = appliedCoupon) {
+async function calculateQuote(preferredShippingId = selectedShipping?.id ?? preferredDelivery, requestedCoupon = appliedCoupon) {
+  clearTimeout(quoteTimer);
   if (openingCheckout || !readCart().length) return;
   const revision = ++quoteRevision;
   quotePending = true;
@@ -159,6 +176,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id, reques
     selectedShipping = result.options.length === 1 ? result.options[0]
       : result.options.find(option => option.id === preferredShippingId);
     if (selectedShipping) {
+      if (!result.notice) preferredDelivery = selectedShipping.id;
       const input = [...options.querySelectorAll('input')].find(element => element.value === selectedShipping.id);
       input.checked = true;
       input.closest('label').classList.add('active');
@@ -198,6 +216,7 @@ cep.addEventListener('keydown', event => {
 options.addEventListener('change', event => {
   if (!quote || openingCheckout) return;
   selectedShipping = quote.options.find(option => option.id === event.target.value);
+  preferredDelivery = selectedShipping?.id;
   options.querySelectorAll('label').forEach(label => label.classList.toggle('active', label.querySelector('input').checked));
   updateTotals();
 });
@@ -293,6 +312,8 @@ review.addEventListener('close', async () => {
   }
 });
 
+const savedDestination = sessionStorage.getItem(destinationKey);
+if (/^\d{5}-\d{3}$/.test(savedDestination ?? '')) cep.value = savedDestination;
 renderCart();
 const returnDraft = sessionStorage.getItem(returnDraftKey);
 if (returnDraft && getSession()) {
@@ -301,5 +322,7 @@ if (returnDraft && getSession()) {
     const saved = JSON.parse(returnDraft);
     cep.value = typeof saved?.cep === 'string' ? saved.cep : '';
     if (readCart().length && (cep.value || saved?.shippingId || saved?.coupon)) calculateQuote(saved.shippingId, saved.coupon || '');
-  } catch { /* A damaged draft doesn't prevent shopping. */ }
+  } catch { recalculateCart(); }
+} else {
+  recalculateCart();
 }
