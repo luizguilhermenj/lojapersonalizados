@@ -155,8 +155,11 @@ async function testCheckout(t, backend) {
       ...(body !== undefined && { body: JSON.stringify(body) })
     });
   }
+  const registration = { name: 'Cliente Teste', email: 'validation@example.test', password: 'fixture-password' };
+  assert.equal((await request('/api/auth/register', { body: registration })).status, 400);
+  assert.equal((await request('/api/auth/register', { body: { ...registration, phone: '123456' } })).status, 400);
   async function register(email) {
-    const res = await request('/api/auth/register', { body: { name: email.split('@')[0], email, password: 'fixture-password' } });
+    const res = await request('/api/auth/register', { body: { name: email.split('@')[0], email, password: 'fixture-password', phone: '+55 (43) 99999-9999' } });
     assert.equal(res.status, 201);
     return (await res.json()).token;
   }
@@ -250,6 +253,7 @@ async function testCheckout(t, backend) {
   assert.equal(mine[0].orderStatus, 'aguardando_pagamento');
   assert.equal(mine[0].checkoutUrl, checkout.checkoutUrl);
   assert.equal(mine[0].checkoutKey, undefined);
+  assert.equal(mine[0].customer.phone, '5543999999999');
   assert.equal((await request(`/api/admin/orders/${checkout.orderId}/status`, {
     method: 'PATCH', body: { orderStatus: 'em_producao' }, token: admin.token
   })).status, 409);

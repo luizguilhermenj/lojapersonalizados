@@ -147,11 +147,20 @@ function verifyPassword(password, stored) {
   const actualHash = Buffer.from(derived);
   return storedHash.length === actualHash.length && crypto.timingSafeEqual(storedHash, actualHash);
 }
+function normalizeBrazilPhone(value) {
+  if (typeof value !== 'string' || value.length > 24 || !/^[+\d().\s-]+$/.test(value)) return null;
+  const digits = value.replace(/\D/g, '');
+  const hasCountryCode = digits.length >= 12 || value.trim().startsWith('+');
+  const local = hasCountryCode && digits.startsWith('55') ? digits.slice(2) : digits;
+  if ((hasCountryCode && !digits.startsWith('55')) || !/^[1-9]{2}(?:9\d{8}|[2-5]\d{7})$/.test(local)) return null;
+  return `55${local}`;
+}
 function safeUser(user) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    ...(user.phone && { phone: user.phone }),
     role: user.role,
     lastAdminSeenAt: user.lastAdminSeenAt || null
   };
@@ -649,7 +658,7 @@ const limitPaymentSync = rateLimit(15, 60000, req => req.user.id);
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 
 app.post('/api/auth/register', limitAuth, route(async (req, res) => {
-  const { name, email, password } = req.body || {};
+  const { name, email, password, phone } = req.body || {};
   const cleanName = typeof name === 'string' ? name.trim() : '';
   const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   if (!cleanName || cleanName.length > 120 || cleanEmail.length > 254
@@ -657,8 +666,10 @@ app.post('/api/auth/register', limitAuth, route(async (req, res) => {
     || password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: 'Informe nome, e-mail válido e senha de 8 a 128 caracteres.' });
   }
+  const cleanPhone = normalizeBrazilPhone(phone);
+  if (!cleanPhone) return res.status(400).json({ error: 'Informe um telefone ou WhatsApp brasileiro válido, com DDD.' });
   const user = {
-    id: crypto.randomUUID(), name: cleanName, email: cleanEmail, passwordHash: hashPassword(password),
+    id: crypto.randomUUID(), name: cleanName, email: cleanEmail, phone: cleanPhone, passwordHash: hashPassword(password),
     role: 'customer', createdAt: new Date().toISOString()
   };
   const registered = await mutateData('users', all => {
@@ -876,7 +887,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
         const now = new Date().toISOString();
         const created = normalizeAdminOrder({
           id: crypto.randomUUID(), checkoutKey: key, checkoutFingerprint: fingerprint, sandbox: MP_SANDBOX,
-          customer: { id: req.user.id, name: req.user.name, email: req.user.email },
+          customer: { id: req.user.id, name: req.user.name, email: req.user.email, ...(req.user.phone && { phone: req.user.phone }) },
           items: orderItems, subtotal: subtotal / 100, discount: discount / 100, total: expectedTotal / 100,
           ...(promotion && { couponCode: promotion.code }),
           shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },

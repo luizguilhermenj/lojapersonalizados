@@ -24,10 +24,12 @@ function pill(status){return `<span class="status-pill status-${escapeHtml(statu
 function buyerContact(order) {
   const { subject, text } = orderStatusMessage(order, location.origin);
   const email = order.customer?.email;
+  const phone = /^55\d{10,11}$/.test(order.customer?.phone ?? '') ? order.customer.phone : '';
+  const whatsapp = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   const mailto = email && `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   return `
     ${mailto ? `<a class="ghost-btn" href="${escapeHtml(mailto)}">E-mail ao comprador</a>` : ''}
-    <a class="ghost-btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp ao comprador</a>
+    <a class="ghost-btn" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener">WhatsApp ao comprador</a>
   `;
 }
 
