@@ -35,3 +35,36 @@ function bindAccountForm(formId, endpoint, feedbackId, pendingMessage, destinati
 }
 bindAccountForm('loginForm', '/api/auth/login', 'loginFeedback', 'Entrando…', getDashboardPath);
 bindAccountForm('registerForm', '/api/auth/register', 'registerFeedback', 'Criando conta…', () => '/pages/home.html');
+
+const registerPhone = document.getElementById('register-phone');
+function maskRegisterPhone() {
+  const value = registerPhone.value;
+  const digits = value.replace(/\D/g, '');
+  const hasPlus = value.trimStart().startsWith('+');
+  if (hasPlus && !digits.startsWith('55')) return;
+
+  const countryCode = hasPlus || (digits.length > 11 && digits.startsWith('55'));
+  const local = countryCode ? digits.slice(2) : digits;
+  if (local.length > 11) return;
+
+  const area = local.slice(0, 2);
+  const number = local.slice(2);
+  const prefixLength = local.length === 11 ? 5 : 4;
+  const subscriber = number.length > prefixLength
+    ? `${number.slice(0, prefixLength)}-${number.slice(prefixLength)}`
+    : number;
+  const formatted = `${countryCode ? '+55' + (area ? ' ' : '') : ''}${area ? `(${area}` : ''}${subscriber ? `) ${subscriber}` : ''}`;
+  if (formatted === value) return;
+
+  const cursor = registerPhone.selectionStart ?? value.length;
+  let digitsBeforeCursor = value.slice(0, cursor).replace(/\D/g, '').length;
+  let position = 0;
+  while (position < formatted.length && digitsBeforeCursor > 0) {
+    if (/\d/.test(formatted[position])) digitsBeforeCursor--;
+    position++;
+  }
+  registerPhone.value = formatted;
+  registerPhone.setSelectionRange(position, position);
+}
+registerPhone?.addEventListener('input', maskRegisterPhone);
+registerPhone?.addEventListener('change', maskRegisterPhone);
