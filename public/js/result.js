@@ -50,9 +50,9 @@ function showOrder(order) {
     <div class="toolbar">
       ${checkoutUrl ? `<a class="primary-btn" href="${escapeHtml(checkoutUrl)}">Ir ao pagamento</a>` : ''}
       ${order.whatsappUrl ? `<a class="primary-btn" href="${escapeHtml(order.whatsappUrl)}" target="_blank" rel="noopener">Notificar vendedor</a>` : ''}
-      <button class="ghost-btn" type="button" id="refreshPayment">Atualizar pagamento</button>
+      ${approved ? '' : `<button class="ghost-btn" type="button" id="refreshPayment">Atualizar pagamento</button>`}
     </div></article>`;
-  details.querySelector('#refreshPayment').onclick = refresh;
+  details.querySelector('#refreshPayment')?.addEventListener('click', refresh);
   bindArtworkDownloads(details, status);
   if (approved) {
     clearPurchasedCart();
