@@ -300,7 +300,7 @@ async function sandboxShippingQuote(cep, cart, discover = false) {
     const result = await melhorEnvio.quote(destination.cep, parcels[0], productSubtotal(cart), { discover });
     return { ...quote, ...result, packageSummary: parcels[0],
       productionDays: productionDays == null ? null : productionDays + result.productionExtraDays,
-      notice: result.options.length ? 'Cotação Sandbox disponível apenas para teste administrativo.' : 'Nenhuma modalidade Sandbox disponível para este pedido.' };
+      notice: result.options.length ? 'Cotação Sandbox. O total pode ser conferido sem cobrança.' : 'Nenhuma modalidade Sandbox disponível para este pedido.' };
   } catch (error) {
     const notice = error.status === 503 ? error.message
       : error.name === 'TimeoutError' ? 'O Melhor Envio Sandbox demorou a responder. Tente novamente.'
@@ -813,7 +813,11 @@ const quoteCart = sandbox => route(async (req, res, next) => {
   }
 });
 app.post('/api/shipping/quote', limitQuotes, quoteCart(false));
-app.post('/api/melhor-envio/quote', auth, adminOnly, limitQuotes, quoteCart(true));
+app.get('/api/melhor-envio/status', route(async (_req, res) => {
+  const status = await melhorEnvio.status();
+  res.set('Cache-Control', 'no-store').json({ active: status.configured && status.connected && status.options.enabled });
+}));
+app.post('/api/melhor-envio/quote', limitQuotes, quoteCart(true));
 
 const melhorEnvioCookie = 'artize_me_oauth';
 const melhorEnvioCookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/melhor-envio/callback' };
@@ -937,7 +941,6 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
     const cart = await validateCart(items);
     const sandboxShipping = typeof shippingId === 'string' && /^me-sandbox-\d{1,12}$/.test(shippingId);
-    if (sandboxShipping && req.user.role !== 'admin') return res.status(403).json({ error: 'O frete Sandbox é restrito à administração.' });
     const quote = sandboxShipping ? await sandboxShippingQuote(cep, cart) : await shippingQuote(shippingId === 'pickup' ? null : cep, cart);
     const productionDays = sandboxShipping ? quote.productionDays : cartProductionDays(cart);
     if (quotedProductionDays !== undefined && quotedProductionDays !== productionDays) {

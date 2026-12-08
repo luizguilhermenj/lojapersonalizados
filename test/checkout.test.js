@@ -191,8 +191,9 @@ async function testCheckout(t, backend) {
 
     const endpoint = '/api/melhor-envio/quote';
     const input = { items, cep: '19802001' };
-    assert.equal((await request(endpoint, { body: input, token })).status, 403);
-    const preview = await request(endpoint, { body: input, token: admin.token }).then(r => r.json());
+    assert.deepEqual(await request('/api/melhor-envio/status').then(r => r.json()), { active: true });
+    assert.equal((await request('/api/admin/melhor-envio', { token })).status, 403);
+    const preview = await request(endpoint, { body: input }).then(r => r.json());
     assert.equal(preview.options[0].price, 24.9);
     const single = await request(endpoint, { body: { ...input, items: [{ ...items[0], quantity: 1 }] }, token: admin.token }).then(r => r.json());
     // With a registered box, one protected mug plus the box weighs 500 g.
@@ -203,7 +204,9 @@ async function testCheckout(t, backend) {
     const checkout = (body, authToken = admin.token) => request('/api/checkout/create-preference', {
       body, token: authToken, headers: { 'Idempotency-Key': randomUUID() }
     });
-    assert.equal((await checkout(attempt, token)).status, 403);
+    const customerPreview = await checkout(attempt, token).then(r => r.json());
+    assert.equal(customerPreview.sandbox, true);
+    assert.equal(customerPreview.checkoutUrl, undefined);
     assert.equal((await checkout({ ...attempt, quotedShippingDays: 2 })).status, 409);
     assert.equal((await checkout({ ...attempt, quotedTotal: attempt.quotedTotal - 1 })).status, 409);
     const validated = await checkout(attempt).then(r => r.json());

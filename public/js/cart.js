@@ -3,10 +3,10 @@ import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, login
 const shippingMode = new URLSearchParams(location.search).get('melhor-envio');
 async function useSandboxShipping() {
   if (shippingMode === 'sandbox') return true;
-  if (shippingMode === 'loja' || getSession()?.user?.role !== 'admin') return false;
+  if (shippingMode === 'loja') return false;
   try {
-    const status = await api('/api/admin/melhor-envio', { cache: 'no-store' });
-    return status.configured && status.connected && status.options.enabled;
+    const status = await api('/api/melhor-envio/status', { cache: 'no-store' });
+    return status.active === true;
   } catch {
     return false;
   }
@@ -31,7 +31,7 @@ const feedback = document.getElementById('cartFeedback');
 const review = document.getElementById('orderReview');
 const reviewDetails = document.getElementById('reviewDetails');
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const modePending = shippingMode !== 'sandbox' && shippingMode !== 'loja' && getSession()?.user?.role === 'admin';
+const modePending = shippingMode !== 'sandbox' && shippingMode !== 'loja';
 if (modePending) {
   cep.disabled = true;
   quoteButton.disabled = true;
