@@ -100,7 +100,10 @@ export function updateCartBadge() {
   }
 }
 export function getSession(){try{return JSON.parse(localStorage.getItem(storageKeys.session)||'null')}catch{return null}}
-export function getDashboardPath(){const session=getSession(); return session?.user?.role==='admin'?'/pages/admin.html':'/pages/pedidos.html'}
+const isArtizeAdmin = user => user?.role === 'admin' && user.email?.toLowerCase() === 'artizepersonalizados@gmail.com';
+export function getDashboardPath() {
+  return isArtizeAdmin(getSession()?.user) ? '/pages/admin.html' : '/pages/pedidos.html';
+}
 export function setSession(session) {
   localStorage.setItem(storageKeys.session, JSON.stringify(session));
   mergeGuestCart();
@@ -117,10 +120,21 @@ export async function api(url, options={}){const headers=authHeaders(options.hea
   if (response.status === 401 && !url.startsWith('/api/auth/')) clearSession();
   throw Object.assign(new Error(data.error || data.details || 'Erro na requisição'), { status: response.status, code: data.code });
 } return data}
+let accountRevision = 0;
 export function updateAccountLinks(){
-  const session=getSession();const dashboardPath=getDashboardPath();
+  const revision = ++accountRevision;
+  const session=getSession();
+  const adminLink = document.getElementById('adminPanelLink');
+  if (adminLink) adminLink.hidden = true;
+  if (session?.token && isArtizeAdmin(session.user)) {
+    api('/api/auth/me', { cache: 'no-store' }).then(({ user }) => {
+      if (revision !== accountRevision || session.token !== getSession()?.token || !isArtizeAdmin(user)) return;
+      if (adminLink) adminLink.hidden = false;
+      if (accountLink) accountLink.href = '/pages/admin.html';
+    }).catch(() => {});
+  }
   const accountLink=document.getElementById('accountLink');
-  if(accountLink){accountLink.textContent=session?`Olá, ${session.user.name.split(' ')[0]}`:'Entrar na minha conta';accountLink.href=session?dashboardPath:'/pages/login.html';}
+  if(accountLink){accountLink.textContent=session?`Olá, ${session.user.name.split(' ')[0]}`:'Entrar na minha conta';accountLink.href=session?'/pages/pedidos.html':'/pages/login.html';}
   const miniUserArea=document.getElementById('miniUserArea');
   if(miniUserArea){
     miniUserArea.replaceChildren();
@@ -139,4 +153,7 @@ window.addEventListener('storage', event => {
   if (isCartStorageEvent(event)) updateCartBadge();
   if (event.key === storageKeys.session || event.key === null) updateAccountLinks();
 });
-window.addEventListener('pageshow', updateCartBadge);
+window.addEventListener('pageshow', event => {
+  updateCartBadge();
+  if (event.persisted) updateAccountLinks();
+});
