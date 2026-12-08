@@ -1,7 +1,7 @@
 import { createNeonStoreData } from './lib/neon-store-data.js';
 import { artworkFile, mugPersonalization, parsePersonalization, sanitizeArtwork, storeArtwork } from './lib/personalized-art.js';
 import { cents, couponCode, validCouponCode, couponDiscount, productSubtotal, paymentItems } from './lib/commerce.js';
-import { createOrderConfirmation, createSaleNotification } from './lib/order-confirmation.js';
+import { createOrderConfirmation, createSaleNotification, createOrderStatusNotification } from './lib/order-confirmation.js';
 import { createCorreios, packCart, validatePackaging } from './lib/correios-shipping.js';
 import { publishedSqueezeArts } from './lib/squeeze-arts.js';
 import { createCatalog } from './lib/art-catalog.js';
@@ -29,6 +29,7 @@ const configuredProductionDays = Number(process.env.STORE_PRODUCTION_DAYS);
 const defaultProductionDays = Number.isInteger(configuredProductionDays) && configuredProductionDays >= 1
   && configuredProductionDays <= 90 ? configuredProductionDays : null;
 const emailOptions = { apiKey: process.env.RESEND_API_KEY, from: process.env.STORE_EMAIL_FROM, baseUrl: BASE_URL };
+const sendOrderStatus = createOrderStatusNotification(emailOptions);
 const orderEmails = [
   ['confirmationEmail', createOrderConfirmation(emailOptions)],
   ['saleNotificationEmail', createSaleNotification({ ...emailOptions, to: process.env.STORE_SALES_EMAIL_TO })]
@@ -456,27 +457,35 @@ async function deliverQueuedOrderEmails() {
   if (sendingOrderEmails) return;
   sendingOrderEmails = true;
   try {
-    const approved = (await orders()).filter(order => order.paymentStatus === 'approved');
-    for (const [field, send] of orderEmails) {
-      const order = approved.find(order => {
-        const entry = order[field];
-        return entry && !entry.sentAt && entry.attempts < 8 && entry.nextAt <= Date.now();
+    const all = await orders();
+    const ready = entry => entry && !entry.sentAt && entry.attempts < 8 && entry.nextAt <= Date.now();
+    const jobs = orderEmails.flatMap(([field, send]) => {
+      const order = all.find(order => order.paymentStatus === 'approved' && ready(order[field]));
+      return order ? [{ order, send, select: current => current[field] }] : [];
+    });
+    if (sendOrderStatus) {
+      const order = all.find(order => order.statusEmails?.some(ready));
+      const entry = order?.statusEmails.find(ready);
+      if (entry) jobs.push({
+        order, send: sendOrderStatus, entry,
+        select: current => current.statusEmails?.find(job => job.id === entry.id)
       });
-      if (!order) continue;
+    }
+    for (const { order, send, select, entry } of jobs) {
       let sent = false;
       try {
-        await send(order);
+        await send(entry ? { ...order, ...entry.status } : order, entry?.id);
         sent = true;
       } catch {
         console.warn('Envio de e-mail de pedido falhou. Uma nova tentativa foi programada.');
       }
       await updateOrder(order.id, current => {
-        const entry = current[field];
-        if (entry.sentAt) return false;
-        if (sent) entry.sentAt = new Date().toISOString();
+        const job = select(current);
+        if (!job || job.sentAt) return false;
+        if (sent) job.sentAt = new Date().toISOString();
         else {
-          entry.attempts++;
-          entry.nextAt = Date.now() + 60000 * 2 ** (entry.attempts - 1);
+          job.attempts++;
+          job.nextAt = Date.now() + 60000 * 2 ** (job.attempts - 1);
         }
         return true;
       });
@@ -489,7 +498,7 @@ async function deliverQueuedOrderEmails() {
 }
 
 function orderView(order) {
-  const { checkoutKey, checkoutFingerprint, checkout, confirmationEmail, saleNotificationEmail, ...visible } = normalizeAdminOrder(order);
+  const { checkoutKey, checkoutFingerprint, checkout, confirmationEmail, saleNotificationEmail, statusEmails, ...visible } = normalizeAdminOrder(order);
   return {
     ...visible,
     paymentVerified: Boolean(visible.paymentUpdatedAt),
@@ -1010,11 +1019,21 @@ app.patch('/api/admin/orders/:id/status', auth, adminOnly, route(async (req, res
     if (trackingCode && !['pac', 'sedex'].includes(order.shipping?.id)) {
       return { status: 400, error: 'O rastreio se aplica a pedidos enviados pelos Correios.' };
     }
+    const changed = normalizeAdminOrder(order).orderStatus !== requestedStatus;
     if (suppliedTracking != null) order.trackingCode = trackingCode || null;
     order.orderStatus = requestedStatus;
     order.shippingStatus = requestedStatus;
     order.lastStatusChangeAt = new Date().toISOString();
     order.updatedAt = order.lastStatusChangeAt;
+    if (changed && sendOrderStatus && durableStore && order.sandbox !== true
+      && order.paymentStatus === 'approved' && order.paymentUpdatedAt && order.customer?.email) {
+      order.statusEmails ??= [];
+      order.statusEmails = order.statusEmails.filter(job => !job.sentAt && job.attempts < 8);
+      order.statusEmails.push({
+        id: crypto.randomUUID(), attempts: 0, nextAt: Date.now(),
+        status: { orderStatus: requestedStatus, trackingCode: order.trackingCode ?? null }
+      });
+    }
     return { order };
   });
   if (result.error) return res.status(result.status).json({ error: result.error });
@@ -1075,6 +1094,6 @@ app.get('*', (req, res) => {
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
-if (orderEmails.length && durableStore) setInterval(deliverQueuedOrderEmails, 30000).unref();
+if ((orderEmails.length || sendOrderStatus) && durableStore) setInterval(deliverQueuedOrderEmails, 30000).unref();
 
 app.listen(PORT, () => console.log(`🚀 Artize rodando em ${BASE_URL}`));

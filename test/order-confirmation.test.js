@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOrderConfirmation, createSaleNotification } from '../lib/order-confirmation.js';
+import { createOrderConfirmation, createSaleNotification, createOrderStatusNotification } from '../lib/order-confirmation.js';
 
 test('envia confirmação com chave idempotente e link do pedido, sem endereço de entrega', async () => {
   const options = {
@@ -47,4 +47,22 @@ test('envia aviso interno com valores, personalização e dados de entrega', asy
     paidAt: '2026-12-07T21:00:00Z', productionDays: 3,
     shipping: { label: 'PAC', price: 10, address: { street: 'Rua Teste', number: '12', city: 'Londrina', state: 'PR' } }
   });
+});
+
+test('avisa a nova etapa de retirada com chave única para a mudança', async () => {
+  const send = createOrderStatusNotification({
+    apiKey: 'mock-key', from: 'Artize <pedidos@example.test>', baseUrl: 'https://shop.example.test',
+    fetcher: async (_url, request) => {
+      assert.equal(request.headers['Idempotency-Key'], 'artize-status-mudanca-1');
+      const mail = JSON.parse(request.body);
+      assert.deepEqual(mail.to, ['cliente@example.test']);
+      assert.match(mail.text, /Pronto para retirada/);
+      assert.match(mail.text, /order_id=pedido-teste/);
+      return { ok: true };
+    }
+  });
+  await send({
+    id: 'pedido-teste', customer: { name: 'Cliente', email: 'cliente@example.test' },
+    orderStatus: 'enviado', shipping: { id: 'pickup' }
+  }, 'mudanca-1');
 });
