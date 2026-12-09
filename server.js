@@ -281,18 +281,19 @@ function activePackaging(settings) {
   return { products, boxes };
 }
 
+const melhorEnvioStorage = process.env.MELHOR_ENVIO_ENV === 'production' ? 'melhorEnvioProduction' : 'melhorEnvio';
 const melhorEnvio = createMelhorEnvio({
   persistent: Boolean(neonData),
-  read: async () => (await commerceSettings()).melhorEnvio,
+  read: async () => (await commerceSettings())[melhorEnvioStorage],
   mutate: change => mutateData('commerce', settings => {
-    settings.melhorEnvio ??= {};
-    return change(settings.melhorEnvio);
+    settings[melhorEnvioStorage] ??= {};
+    return change(settings[melhorEnvioStorage]);
   })
 });
 
 const pickupShipping = { id: 'pickup', label: 'Retirar em mãos', price: 0, days: 1, regionLabel: 'Retirada em Londrina/PR' };
 
-async function sandboxShippingQuote(cep, cart, discover = false) {
+async function melhorEnvioShippingQuote(cep, cart, discover = false) {
   const productionDays = cartProductionDays(cart);
   const pickupQuote = { origin: 'Londrina/PR', options: [pickupShipping], productionDays };
   if (cep == null || (typeof cep === 'string' && !cep.trim())) return pickupQuote;
@@ -304,11 +305,11 @@ async function sandboxShippingQuote(cep, cart, discover = false) {
     const result = await melhorEnvio.quote(destination.cep, parcels[0], productSubtotal(cart), { discover });
     return { ...quote, ...result, options: [...result.options, pickupShipping], packageSummary: parcels[0],
       productionDays: productionDays == null ? null : productionDays + result.productionExtraDays,
-      notice: result.options.length ? 'Cotação Sandbox. O total pode ser conferido sem cobrança.' : 'Nenhuma modalidade Sandbox disponível para este pedido.' };
+      notice: result.options.length ? null : 'Nenhuma modalidade do Melhor Envio disponível para este pedido.' };
   } catch (error) {
     const notice = error.status === 503 ? error.message
-      : error.name === 'TimeoutError' ? 'O Melhor Envio Sandbox demorou a responder. Tente novamente.'
-        : 'A consulta ao Melhor Envio Sandbox está indisponível.';
+      : error.name === 'TimeoutError' ? 'O Melhor Envio demorou a responder. Tente novamente.'
+        : 'A consulta ao Melhor Envio está indisponível.';
     return { ...quote, notice };
   }
 }
@@ -797,18 +798,18 @@ app.get('/api/orders/:id/artwork/:artworkId', auth, route(async (req, res) => {
   if (!file || !fs.existsSync(file)) return res.status(404).json({ error: 'Arquivo não encontrado.' });
   res.download(file, 'arte-personalizada.png');
 }));
-const quoteCart = sandbox => route(async (req, res, next) => {
+const quoteCart = useMelhorEnvio => route(async (req, res, next) => {
   try {
     const { cep, items, coupon } = req.body || {};
     const cart = await validateCart(items);
     const subtotalCents = productSubtotal(cart);
     const promotion = await calculateDiscount(coupon, cart, subtotalCents);
     const subtotal = subtotalCents / 100;
-    const quote = sandbox ? await sandboxShippingQuote(cep, cart, true) : await shippingQuote(cep, cart);
+    const quote = useMelhorEnvio ? await melhorEnvioShippingQuote(cep, cart, true) : await shippingQuote(cep, cart);
     const options = quote.options.map(({ parcels, ...option }) => option);
     const unitPrices = cart.map(({ product }) => product.price);
     const specifications = cart.map(({ product }) => product.specifications || null);
-    res.json({ ...quote, options, subtotal, productionDays: sandbox ? quote.productionDays : cartProductionDays(cart), unitPrices, specifications,
+    res.json({ ...quote, options, subtotal, productionDays: useMelhorEnvio ? quote.productionDays : cartProductionDays(cart), unitPrices, specifications,
       couponCode: promotion?.code ?? null, discount: (promotion?.discountCents ?? 0) / 100 });
   } catch (error) {
     if (!(error instanceof CheckoutError)) return next(error);
@@ -818,7 +819,7 @@ const quoteCart = sandbox => route(async (req, res, next) => {
 app.post('/api/shipping/quote', limitQuotes, quoteCart(false));
 app.get('/api/melhor-envio/status', route(async (_req, res) => {
   const status = await melhorEnvio.status();
-  res.set('Cache-Control', 'no-store').json({ active: status.configured && status.connected && status.options.enabled });
+  res.set('Cache-Control', 'no-store').json({ active: status.configured && status.connected && status.options.enabled, mode: status.mode });
 }));
 app.post('/api/melhor-envio/quote', limitQuotes, quoteCart(true));
 
@@ -828,7 +829,7 @@ app.get('/api/admin/melhor-envio', auth, adminOnly, route(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json(await melhorEnvio.status());
 }));
 app.put('/api/admin/melhor-envio', auth, adminOnly, route(async (req, res) => {
-  if (!melhorEnvio.configured) return res.status(503).json({ error: 'Configure o Sandbox no Render.' });
+  if (!melhorEnvio.configured) return res.status(503).json({ error: 'Configure o Melhor Envio no Render.' });
   try {
     await melhorEnvio.saveSettings(req.body ?? {});
     res.json(await melhorEnvio.status());
@@ -838,7 +839,7 @@ app.put('/api/admin/melhor-envio', auth, adminOnly, route(async (req, res) => {
   }
 }));
 app.post('/api/admin/melhor-envio/authorize', auth, adminOnly, limitCheckout, route(async (req, res) => {
-  if (!melhorEnvio.configured) return res.status(503).json({ error: 'Configure o Sandbox no Render.' });
+  if (!melhorEnvio.configured) return res.status(503).json({ error: 'Configure o Melhor Envio no Render.' });
   const { url, cookie } = await melhorEnvio.authorize(req.token);
   res.cookie(melhorEnvioCookie, cookie, { ...melhorEnvioCookieOptions, maxAge: 600000 })
     .set('Cache-Control', 'no-store').json({ url });
@@ -943,15 +944,19 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
     const key = req.get('Idempotency-Key');
     if (!key || !/^[a-z0-9-]{16,80}$/i.test(key)) throw new CheckoutError('Identificador de tentativa inválido.');
     const cart = await validateCart(items);
-    const sandboxShipping = typeof shippingId === 'string' && /^me-sandbox-\d{1,12}$/.test(shippingId);
-    const quote = sandboxShipping ? await sandboxShippingQuote(cep, cart) : await shippingQuote(shippingId === 'pickup' ? null : cep, cart);
-    const productionDays = sandboxShipping ? quote.productionDays : cartProductionDays(cart);
+    const melhorEnvioShipping = typeof shippingId === 'string' && /^me-(?:sandbox|production)-\d{1,12}$/.test(shippingId);
+    const sandboxShipping = melhorEnvioShipping && shippingId.startsWith('me-sandbox-');
+    if (melhorEnvioShipping && !shippingId.startsWith(`me-${melhorEnvio.mode}-`)) {
+      return res.status(409).json({ code: 'quote_changed', error: 'O ambiente de frete mudou. Recalcule antes de continuar.' });
+    }
+    const quote = melhorEnvioShipping ? await melhorEnvioShippingQuote(cep, cart) : await shippingQuote(shippingId === 'pickup' ? null : cep, cart);
+    const productionDays = melhorEnvioShipping ? quote.productionDays : cartProductionDays(cart);
     if (quotedProductionDays !== undefined && quotedProductionDays !== productionDays) {
       return res.status(409).json({ code: 'quote_changed', error: 'O prazo de confecção mudou. Recalcule o frete para revisar seu pedido.' });
     }
     const selected = quote.options.find(option => option.id === shippingId);
     if (!selected) {
-      if (sandboxShipping || shippingId === 'pac' || shippingId === 'sedex') {
+      if (melhorEnvioShipping || shippingId === 'pac' || shippingId === 'sedex') {
         return res.status(409).json({ code: 'quote_changed', error: quote.notice || 'Este frete está indisponível. Calcule novamente.' });
       }
       throw new CheckoutError('Selecione uma modalidade de frete disponível.');
@@ -965,7 +970,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
       || Object.values(delivery).some(value => value.length > 120))) {
       throw new CheckoutError('Preencha rua, número, bairro e cidade para entrega.');
     }
-    if (sandboxShipping && req.body?.quotedShippingDays !== selected.days) {
+    if (melhorEnvioShipping && req.body?.quotedShippingDays !== selected.days) {
       return res.status(409).json({ code: 'quote_changed', error: 'O prazo do frete mudou. Recalcule o frete para revisar seu pedido.' });
     }
     if (!sandboxShipping && (!MP_ACCESS_TOKEN || ((process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') && !MP_SANDBOX && (!durableStore || !MP_WEBHOOK_SECRET || !BASE_URL.startsWith('https://'))))) {
@@ -1006,7 +1011,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
           customer: { id: req.user.id, name: req.user.name, email: req.user.email, ...(req.user.phone && { phone: req.user.phone }) },
           items: orderItems, subtotal: subtotal / 100, discount: discount / 100, total: expectedTotal / 100,
           ...(promotion && { couponCode: promotion.code }),
-          shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
+          shipping: { ...selected, cep: delivery ? quote.cep : '', origin: quote.origin, ...(delivery && { originCep: melhorEnvioShipping ? quote.originCep : correios.origin }), ...(delivery && { address: { ...delivery, state: quote.state } }) },
           paymentStatus: 'pending', orderStatus: 'aguardando_pagamento', paymentId: null, productionDays, createdAt: now, updatedAt: now
         });
         all.unshift(created);

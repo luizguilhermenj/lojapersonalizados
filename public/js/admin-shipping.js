@@ -208,9 +208,10 @@ async function loadMelhorEnvio() {
   const outcome = new URLSearchParams(location.search).get('melhor-envio');
   if (outcome) panel.open = true;
   const showStatus = data => {
+    const mode = data.mode === 'production' ? 'produção' : 'Sandbox';
     status.textContent = data.configured
-      ? (data.connected ? 'Conta Sandbox conectada.' : 'Conecte a conta Sandbox para testar as cotações.')
-      : 'Configure as variáveis Sandbox no Render.';
+      ? (data.connected ? `Conta conectada em ${mode}.` : `Conecte a conta do Melhor Envio em ${mode}.`)
+      : 'Configure as variáveis do Melhor Envio no Render.';
     controls.hidden = !data.configured;
     form.elements.enabled.checked = data.options.enabled;
     form.elements.correios.checked = data.options.correios;

@@ -1,14 +1,14 @@
 import { api, readCart, writeCart, getSession, removeFromCart, escapeHtml, loginPath, safeCheckoutUrl, businessDays, isCartStorageEvent } from '/js/app.js';
 
 const shippingMode = new URLSearchParams(location.search).get('melhor-envio');
-async function useSandboxShipping() {
-  if (shippingMode === 'sandbox') return true;
-  if (shippingMode === 'loja') return false;
+async function melhorEnvioMode() {
+  if (shippingMode === 'loja') return null;
   try {
     const status = await api('/api/melhor-envio/status', { cache: 'no-store' });
-    return status.active === true;
+    if (shippingMode === 'sandbox') return status.mode === 'sandbox' ? 'sandbox' : null;
+    return status.active ? status.mode : null;
   } catch {
-    return false;
+    return null;
   }
 }
 const cartItems = document.getElementById('cartItems');
@@ -32,13 +32,14 @@ const review = document.getElementById('orderReview');
 const reviewDetails = document.getElementById('reviewDetails');
 const confirmCheckout = document.getElementById('confirmCheckout');
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const modePending = shippingMode !== 'sandbox' && shippingMode !== 'loja';
+const modePending = shippingMode !== 'loja';
 if (modePending) {
   cep.disabled = true;
   quoteButton.disabled = true;
   checkout.disabled = true;
 }
-const sandboxShipping = await useSandboxShipping();
+const melhorEnvio = await melhorEnvioMode();
+const sandboxShipping = melhorEnvio === 'sandbox';
 if (modePending) cep.disabled = false;
 
 let quote;
@@ -54,7 +55,7 @@ const returnDraftKey = 'artize_cart_login_draft';
 
 function goToLogin() {
   sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id, coupon: appliedCoupon }));
-  location.assign(loginPath(location.pathname + location.search));
+  location.assign(loginPath(shippingMode === 'sandbox' || shippingMode === 'loja' ? `/pages/carrinho.html?melhor-envio=${shippingMode}` : '/pages/carrinho.html'));
 }
 
 function showMessage(message, style = '') {
@@ -177,7 +178,7 @@ function requestItems(cart) {
 
 function renderEstimate(result) {
   const parcel = result.packageSummary;
-  estimatePanel.hidden = sandboxShipping || !parcel || !result.notice;
+  estimatePanel.hidden = Boolean(melhorEnvio) || !parcel || !result.notice;
   if (estimatePanel.hidden) return;
   const { lengthCm, widthCm, heightCm, weightGrams } = parcel;
   const weight = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(weightGrams / 1000);
@@ -199,7 +200,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
   updateTotals();
   showMessage('Calculando frete…');
   try {
-    const result = await api(sandboxShipping ? '/api/melhor-envio/quote' : '/api/shipping/quote', {
+    const result = await api(melhorEnvio ? '/api/melhor-envio/quote' : '/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cep: /^\d{5}-\d{3}$/.test(cep.value) ? cep.value : '', items: requestItems(readCart()), coupon: requestedCoupon })
@@ -288,7 +289,7 @@ checkout.addEventListener('click', () => {
   const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
   const toDoor = selectedShipping.id !== 'pickup';
   const productionDays = selectedProductionDays();
-  confirmCheckout.textContent = sandboxShipping && toDoor ? 'Concluir simulação de frete' : 'Ir para pagamento';
+  confirmCheckout.textContent = selectedShipping.id.startsWith('me-sandbox-') ? 'Concluir simulação de frete' : 'Ir para pagamento';
   const destination = toDoor
     ? [formAddress.street, formAddress.number, formAddress.district, formAddress.city, formAddress.complement, cep.value].filter(Boolean).join(', ')
     : 'Retirada em Londrina/PR';
@@ -330,7 +331,7 @@ review.addEventListener('close', async () => {
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
     address: address.hidden ? null : formAddress,
     quotedProductionDays: selectedProductionDays(),
-    ...(sandboxShipping && { quotedShippingDays: selectedShipping.days }),
+    ...(selectedShipping.id.startsWith('me-') && { quotedShippingDays: selectedShipping.days }),
     coupon: appliedCoupon,
     quotedTotal: Math.round((quote.subtotal - quote.discount + selectedShipping.price) * 100)
   });
@@ -347,7 +348,7 @@ review.addEventListener('close', async () => {
     const data = await api('/api/checkout/create-preference', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: payload
     });
-    if (sandboxShipping && data.sandbox === true) {
+    if (data.sandbox === true) {
       showMessage(`Simulação concluída. Total de ${BRL.format(data.total)} com ${data.shipping.label}. Nenhuma cobrança foi gerada.`, 'success');
       return;
     }

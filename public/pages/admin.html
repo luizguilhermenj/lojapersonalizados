@@ -114,22 +114,22 @@
       </details>
       <p class="feedback" role="status" id="shippingPackagingFeedback"></p>
       <details id="melhorEnvioPanel">
-        <summary>Melhor Envio Sandbox</summary>
+        <summary>Melhor Envio</summary>
         <p id="melhorEnvioStatus" role="status"></p>
         <div id="melhorEnvioControls" hidden>
           <div class="toolbar">
             <button type="button" class="ghost-btn" id="melhorEnvioConnect">Conectar Melhor Envio</button>
-            <a href="/pages/carrinho.html?melhor-envio=sandbox" class="ghost-btn">Testar itens do carrinho</a>
+            <a href="/pages/carrinho.html" class="ghost-btn">Testar itens do carrinho</a>
           </div>
           <form id="melhorEnvioSettings" class="stack shipping-package-form">
-            <label><input type="checkbox" name="enabled"> Ativar cotações Sandbox</label>
+            <label><input type="checkbox" name="enabled"> Ativar cotações</label>
             <label><input type="checkbox" name="correios"> Incluir os Correios</label>
             <div class="shipping-package-fields">
               <label class="form-field"><span>CEP de origem</span><input class="field" name="originCep" inputmode="numeric" maxlength="9" required></label>
               <label class="form-field"><span>Dias úteis adicionais de confecção</span><input class="field" name="productionExtraDays" type="number" min="0" max="90" required></label>
             </div>
             <fieldset id="melhorEnvioCompanies"><legend>Transportadoras encontradas nas cotações</legend></fieldset>
-            <button type="submit" class="ghost-btn">Salvar configuração Sandbox</button>
+            <button type="submit" class="ghost-btn">Salvar configuração</button>
           </form>
         </div>
       </details>

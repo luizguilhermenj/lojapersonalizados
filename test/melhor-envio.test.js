@@ -81,7 +81,8 @@ test('OAuth Sandbox exige vínculo de sessão, consome state, cifra e renova tok
   assert.equal(packCart([item('caneca-chopp', 100)], { products, boxes: [] }), null);
 });
 
-test('proíbe ambiente de produção ou persistência local', () => {
+test('exige URL compatível com o ambiente e armazenamento persistente', () => {
+  assert.equal(createMelhorEnvio({ env: { ...env, MELHOR_ENVIO_ENV: 'production', MELHOR_ENVIO_BASE_URL: 'https://melhorenvio.com.br' }, persistent: true }).configured, true);
   assert.equal(createMelhorEnvio({ env: { ...env, MELHOR_ENVIO_BASE_URL: 'https://melhorenvio.com.br' }, persistent: true }).configured, false);
   assert.equal(createMelhorEnvio({ env, persistent: false }).configured, false);
 });

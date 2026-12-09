@@ -13,7 +13,9 @@ import { PGlite } from '@electric-sql/pglite';
 test('checkout local reconcilia frete, preferência e pagamento sem contato externo', t => testCheckout(t, 'local'));
 test('checkout Neon preserva o pedido, as configurações e as artes após reiniciar', t => testCheckout(t, 'neon'));
 
-async function testCheckout(t, backend) {
+test('Melhor Envio em produção inclui o frete revalidado na preferência do Mercado Pago', t => testCheckout(t, 'neon', 'production'));
+
+async function testCheckout(t, backend, mode = 'sandbox') {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'artize-payment-'));
   let child;
   let database;
@@ -80,7 +82,7 @@ async function testCheckout(t, backend) {
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
       if (url.hostname.endsWith('.neon.tech')) return realFetch(${JSON.stringify(databaseEndpoint)}, options);
-      if (url.hostname === 'sandbox.melhorenvio.com.br') {
+      if (url.hostname === ${JSON.stringify(mode === 'production' ? 'melhorenvio.com.br' : 'sandbox.melhorenvio.com.br')}) {
         if (url.pathname === '/oauth/token') return Response.json({
           access_token: 'sandbox-fixture', refresh_token: 'refresh-fixture', expires_in: 3600
         });
@@ -140,7 +142,7 @@ async function testCheckout(t, backend) {
         STORE_DATA_DIR: database ? '' : path.join(directory, 'store'), STORE_ADMIN_EMAIL: 'admin@example.test',
         STORE_ADMIN_PASSWORD: 'fixture-admin-password', STORE_PRODUCTION_DAYS: '3', MP_ACCESS_TOKEN: 'provider-fixture',
         MP_SANDBOX: 'true', MP_WEBHOOK_SECRET: secret,
-        MELHOR_ENVIO_ENABLED: 'true', MELHOR_ENVIO_ENV: 'sandbox', MELHOR_ENVIO_CLIENT_ID: 'test',
+        MELHOR_ENVIO_ENABLED: 'true', MELHOR_ENVIO_ENV: mode, MELHOR_ENVIO_CLIENT_ID: 'test',
         MELHOR_ENVIO_CLIENT_SECRET: 'fixture-secret', MELHOR_ENVIO_REDIRECT_URI: 'https://artize.example/api/melhor-envio/callback',
         CORREIOS_EMBALAGENS_FILE: packaging, CORREIOS_HOMOLOGACAO: 'true',
         CORREIOS_USUARIO: 'fixture', CORREIOS_CODIGO_ACESSO: 'fixture', CORREIOS_CARTAO_POSTAGEM: '123',
@@ -191,7 +193,7 @@ async function testCheckout(t, backend) {
 
     const endpoint = '/api/melhor-envio/quote';
     const input = { items, cep: '19802001' };
-    assert.deepEqual(await request('/api/melhor-envio/status').then(r => r.json()), { active: true });
+    assert.deepEqual(await request('/api/melhor-envio/status').then(r => r.json()), { active: true, mode });
     assert.equal((await request('/api/admin/melhor-envio', { token })).status, 403);
     const preview = await request(endpoint, { body: input }).then(r => r.json());
     assert.equal(preview.options[0].price, 24.9);
@@ -207,6 +209,25 @@ async function testCheckout(t, backend) {
     const checkout = (body, authToken = admin.token) => request('/api/checkout/create-preference', {
       body, token: authToken, headers: { 'Idempotency-Key': randomUUID() }
     });
+    if (mode === 'production') {
+      assert.equal(preview.options[0].id, 'me-production-88');
+      assert.equal((await checkout({ ...attempt, shippingId: 'me-sandbox-88' }, token)).status, 409);
+      assert.equal((await checkout({ ...attempt, quotedShippingDays: 2 }, token)).status, 409);
+      assert.equal((await checkout({ ...attempt, quotedTotal: attempt.quotedTotal - 1 }, token)).status, 409);
+      const response = await checkout(attempt, token);
+      assert.equal(response.status, 200);
+      const { orderId, checkoutUrl } = await response.json();
+      assert.match(checkoutUrl, /^https:\/\/sandbox\.mercadopago\.com\.br\//);
+      const stored = await request(`/api/orders/${orderId}`, { token }).then(r => r.json());
+      assert.equal(stored.shipping.originCep, '86041346');
+      assert.equal(stored.shipping.cep, '19802001');
+      assert.equal(stored.shipping.price, 24.9);
+      assert.equal(stored.total, attempt.quotedTotal / 100);
+      const preferences = (await fs.readFile(requestsFile, 'utf8')).trim().split('\n').map(JSON.parse);
+      assert.equal(preferences.length, 1);
+      assert.equal(preferences[0].body.items.find(row => row.id === 'shipping-me-production-88').unit_price, 24.9);
+      return;
+    }
     const customerPreview = await checkout(attempt, token).then(r => r.json());
     assert.equal(customerPreview.sandbox, true);
     assert.equal(customerPreview.checkoutUrl, undefined);
