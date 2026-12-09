@@ -19,13 +19,13 @@ function showFeedback(message, success) {
   feedback.textContent = message;
 }
 
-function priceForm(product) {
+function priceForm(product, size) {
   const form = document.createElement('form');
   form.className = 'production-product';
   const label = document.createElement('label');
-  label.textContent = `${product.name} (R$)`;
+  label.textContent = `${product.name}${size ? ` · ${size.label}` : product.sizes ? ' · todos os tamanhos' : ''} (R$)`;
   const input = document.createElement('input');
-  Object.assign(input, { className: 'field', inputMode: 'decimal', required: true, value: product.price.toFixed(2).replace('.', ',') });
+  Object.assign(input, { className: 'field', inputMode: 'decimal', required: true, value: (size?.price ?? product.price).toFixed(2).replace('.', ',') });
   label.append(input);
   const button = document.createElement('button');
   Object.assign(button, { className: 'ghost-btn', type: 'submit', textContent: 'Salvar preço' });
@@ -39,7 +39,7 @@ function priceForm(product) {
     try {
       const { price } = await api(`/api/admin/prices/${encodeURIComponent(product.id)}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceCents: decimalToCents(input.value) })
+        body: JSON.stringify({ priceCents: decimalToCents(input.value), ...(size && { sizeId: size.id }) })
       });
       input.value = price.toFixed(2).replace('.', ',');
       status.textContent = `Preço salvo em ${BRL.format(price)}.`;
@@ -102,7 +102,8 @@ async function load() {
     const data = await api('/api/admin/commerce');
     for (const coupon of data.coupons) coupons.set(coupon.code, coupon);
     document.getElementById('commerceStorage').hidden = !data.ephemeral;
-    priceList.replaceChildren(...data.products.map(priceForm));
+    priceList.replaceChildren(...data.products.flatMap(product => product.sizePricing
+      ? product.sizes.map(size => priceForm(product, size)) : priceForm(product)));
     renderCoupons();
   } catch (error) {
     showFeedback(error.message, false);

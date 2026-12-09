@@ -21,7 +21,7 @@ function clearPurchasedCart() {
   const key = `artize_checkout_cart:${orderId}`;
   const snapshot = JSON.parse(sessionStorage.getItem(key) || 'null');
   if (!snapshot || snapshot.userId !== getSession()?.user?.id) return;
-  const current = readCart().map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
+  const current = readCart().map(({ productId, quantity, variationId, sizeId, personalization }) => ({ productId, quantity, variationId, sizeId, personalization }));
   if (JSON.stringify(current) === JSON.stringify(snapshot.items)) writeCart([]);
   sessionStorage.removeItem(key);
 }

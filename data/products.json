@@ -80,6 +80,15 @@
   },
   {
     "id": "camiseta",
+    "sizes": [
+      {"id": "P", "label": "P"},
+      {"id": "M", "label": "M"},
+      {"id": "G", "label": "G"},
+      {"id": "G1", "label": "G1"},
+      {"id": "G2", "label": "G2"},
+      {"id": "G3", "label": "G3"},
+      {"id": "G4", "label": "G4"}
+    ],
     "slug": "camiseta",
     "name": "Camiseta Personalizada",
     "category": "Camisetas",
@@ -92,6 +101,10 @@
   },
   {
     "id": "porta-retrato-azulejo",
+    "sizes": [
+      {"id": "10x10", "label": "10 × 10 cm", "price": 15},
+      {"id": "20x20", "label": "20 × 20 cm", "price": 59.9}
+    ],
     "specifications": {"material": "Azulejo"},
     "slug": "porta-retrato-azulejo",
     "name": "Porta Retrato em Azulejo",

@@ -39,6 +39,7 @@ if (modePending) {
   checkout.disabled = true;
 }
 const melhorEnvio = await melhorEnvioMode();
+const sizesByProduct = new Map();
 const sandboxShipping = melhorEnvio === 'sandbox';
 if (modePending) cep.disabled = false;
 
@@ -121,10 +122,15 @@ function renderCart() {
   cartItems.innerHTML = cart.length ? cart.map((item, index) => {
     const unitPrice = quote?.unitPrices?.[index] ?? item.price;
     const key = escapeHtml(item.cartKey || item.productId);
+    const pendingSizes = !item.sizeId && sizesByProduct.get(item.productId);
     return `<article class="cart-item">
       <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="96" height="96" loading="lazy" decoding="async">
       <div><h3>${escapeHtml(item.baseName || item.name)}</h3>
-        <p>${item.variation ? `Arte escolhida: ${escapeHtml(item.variation)}<br>` : ''}${BRL.format(unitPrice)} por unidade</p>
+        <p>${item.sizeLabel ? `Tamanho: ${escapeHtml(item.sizeLabel)}<br>` : ''}${item.variation ? `Arte escolhida: ${escapeHtml(item.variation)}<br>` : ''}${BRL.format(unitPrice)} por unidade</p>
+        ${pendingSizes ? `<label>Tamanho<select class="field" data-size-for="${key}">
+          <option value="">Escolha o tamanho</option>
+          ${pendingSizes.map(size => `<option value="${escapeHtml(size.id)}">${escapeHtml(size.label)} — ${BRL.format(size.price)}</option>`).join('')}
+        </select></label>` : ''}
         <div class="qty-row">
           <button class="decrease" data-action="decrease" aria-label="Diminuir quantidade" type="button" data-key="${key}">−</button>
           <span>${item.quantity}</span>
@@ -137,6 +143,29 @@ function renderCart() {
   quoteButton.disabled = !cart.length;
   updateTotals();
 }
+
+cartItems.addEventListener('change', event => {
+  const select = event.target.closest('select[data-size-for]');
+  if (!select || openingCheckout) return;
+  const cart = readCart();
+  const key = select.dataset.sizeFor;
+  const index = cart.findIndex(item => (item.cartKey || item.productId) === key);
+  const item = cart[index];
+  if (!item || item.sizeId) return;
+  const size = sizesByProduct.get(item.productId)?.find(option => option.id === select.value);
+  if (!size) return;
+  const cartKey = `${key}::${size.id}`;
+  const existing = cart.find(row => row.cartKey === cartKey);
+  if (existing) {
+    existing.quantity += item.quantity;
+    cart.splice(index, 1);
+  } else {
+    cart[index] = { ...item, cartKey, sizeId: size.id, sizeLabel: size.label, price: size.price };
+  }
+  writeCart(cart);
+  recalculateCart();
+  renderCart();
+});
 
 cartItems.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
@@ -173,7 +202,7 @@ window.addEventListener('pageshow', event => {
 });
 
 function requestItems(cart) {
-  return cart.map(({ productId, quantity, variationId, personalization }) => ({ productId, quantity, variationId, personalization }));
+  return cart.map(({ productId, quantity, variationId, sizeId, personalization }) => ({ productId, quantity, variationId, sizeId, personalization }));
 }
 
 function renderEstimate(result) {
@@ -304,6 +333,7 @@ checkout.addEventListener('click', () => {
     <ul class="review-items">${cart.map((item, index) => `<li>
       <img src="${escapeHtml(item.image)}" alt="" width="56" height="56">
       <div><strong>${escapeHtml(item.baseName || item.name)}</strong>
+      ${item.sizeLabel ? `<div>Tamanho: ${escapeHtml(item.sizeLabel)}</div>` : ''}
       ${item.variation ? `<div>${escapeHtml(item.variation)}</div>` : ''}
       ${specRow(index)}
       <small>${item.quantity} × ${BRL.format(quote.unitPrices[index])}</small></div></li>`).join('')}</ul>
@@ -388,4 +418,13 @@ if (returnDraft && getSession()) {
   } catch { recalculateCart(); }
 } else {
   recalculateCart();
+}
+
+if (readCart().some(item => !item.sizeId)) {
+  api('/api/products').then(catalog => {
+    for (const { id, sizes } of catalog) {
+      if (sizes?.length) sizesByProduct.set(id, sizes);
+    }
+    if (readCart().some(item => !item.sizeId && sizesByProduct.has(item.productId))) renderCart();
+  }).catch(() => {});
 }

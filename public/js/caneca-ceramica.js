@@ -29,7 +29,12 @@ artDialog.innerHTML = `
     </svg>
     <div class="art-overlay-area"><img class="art-dialog-overlay" alt="" hidden></div>
   </div>
+  <p id="artSizePreview" hidden></p>
   <form class="stack compact" id="artPurchaseForm">
+    <div id="artSizeField" class="stack compact" hidden>
+      <label for="artSize">Tamanho</label>
+      <select id="artSize" class="field"></select>
+    </div>
     <div id="mugArtEditor" class="stack compact" hidden></div>
     <div class="product-quantity">
       <button class="ghost-btn" type="button" aria-label="Diminuir quantidade">−</button>
@@ -42,6 +47,9 @@ artDialog.innerHTML = `
   </form>`;
 document.body.append(artDialog);
 const purchaseForm = artDialog.querySelector('form');
+const sizePreview = document.getElementById('artSizePreview');
+const sizeField = document.getElementById('artSizeField');
+const sizeSelect = document.getElementById('artSize');
 const quantityInput = purchaseForm.querySelector('input');
 const [decrease, increase] = purchaseForm.querySelectorAll('.product-quantity button');
 const dialogError = document.getElementById('artPurchaseError');
@@ -53,8 +61,10 @@ function updateQuantity(value) {
   const valid = Number.isInteger(value) && value >= 1 && value <= 100;
   decrease.disabled = !valid || value === 1;
   increase.disabled = !valid || value === 100;
-  document.getElementById('artPurchaseTotal').textContent = valid && baseProduct?.price != null
-    ? money.format(baseProduct.price * value) : '';
+  const size = baseProduct?.sizes?.find(option => option.id === sizeSelect.value);
+  const price = baseProduct?.sizes ? size?.price : baseProduct?.price;
+  document.getElementById('artPurchaseTotal').textContent = valid && price != null
+    ? (size ? `${money.format(price)} por unidade · Total ${money.format(price * value)}` : money.format(price * value)) : '';
   dialogError.hidden = true;
 }
 
@@ -66,6 +76,7 @@ function stepQuantity(step) {
 decrease.addEventListener('click', () => stepQuantity(-1));
 increase.addEventListener('click', () => stepQuantity(1));
 quantityInput.addEventListener('input', () => updateQuantity(quantityInput.valueAsNumber));
+sizeSelect.addEventListener('change', () => updateQuantity(quantityInput.valueAsNumber));
 const closeArt = artDialog.querySelector('[data-close-art]');
 closeArt.addEventListener('click', () => artDialog.close());
 artDialog.addEventListener('cancel', event => { if (addingArtwork) event.preventDefault(); });
@@ -82,6 +93,16 @@ function showArtDialog(art, purchase) {
   else image.removeAttribute('src');
   image.alt = `${baseProduct.name} com ${title}`;
   purchaseForm.hidden = !purchase;
+  const sizes = baseProduct.sizes ?? [];
+  sizePreview.hidden = purchase || !sizes.length;
+  sizePreview.textContent = sizes.length ? `Tamanhos disponíveis: ${baseProduct.sizePricing
+    ? sizes.map(size => `${size.label} — ${money.format(size.price)}`).join(' · ')
+    : `${sizes.map(size => size.label).join(', ')} · ${money.format(baseProduct.price)} por unidade`}` : '';
+  sizeField.hidden = !sizes.length;
+  sizeSelect.disabled = sizeField.hidden;
+  sizeSelect.required = !sizeField.hidden;
+  sizeSelect.replaceChildren(new Option('Escolha o tamanho', ''), ...sizes.map(size =>
+    new Option(`${size.label} — ${money.format(size.price)}`, size.id)));
   artworkEditor.configure(baseProduct, purchase, !art);
   if (purchase || !keepQuantity) {
     quantityInput.value = keepQuantity ? quantity : 1;
@@ -338,6 +359,7 @@ purchaseForm.addEventListener('submit', async event => {
   const userId = getSession()?.user?.id;
   const art = selectedArt;
   const orderQuantity = quantity;
+  const size = baseProduct.sizes?.find(option => option.id === sizeSelect.value);
   addingArtwork = true;
   submit.disabled = closeArt.disabled = true;
   try {
@@ -348,14 +370,15 @@ purchaseForm.addEventListener('submit', async event => {
     const label = personalization?.mode === 'face' ? `${variation} + foto` : variation;
     const id = personalization?.uploadId || art.id;
     const added = addToCart({
-      cartKey: `${baseProduct.id}::${id}`,
+      cartKey: `${baseProduct.id}::${id}${size ? `::${size.id}` : ''}`,
       productId: baseProduct.id,
-      name: `${baseProduct.name} • ${label}`,
-      price: baseProduct.price,
+      name: [baseProduct.name, size?.label, label].filter(Boolean).join(' • '),
+      price: size?.price ?? baseProduct.price,
       image: art?.image || baseProduct.image,
       quantity: orderQuantity,
       variation: label,
       ...(art && { variationId: art.id }),
+      ...(size && { sizeId: size.id, sizeLabel: size.label }),
       ...(personalization && { personalization }),
       baseName: baseProduct.name
     });

@@ -277,6 +277,23 @@ async function testCheckout(t, backend, mode = 'sandbox') {
   const fixedCoupon = '/api/admin/coupons/TESTE';
   await setCoupon(fixedCoupon, { active: true, value: 125, type: 'fixed' });
 
+  const sizedTiles = [
+    { productId: 'porta-retrato-azulejo', quantity: 1, sizeId: '10x10' },
+    { productId: 'porta-retrato-azulejo', quantity: 1, sizeId: '20x20' }
+  ];
+  const quoteSizes = items => request('/api/shipping/quote', { body: { items } });
+  assert.deepEqual((await (await quoteSizes(sizedTiles)).json()).unitPrices, [15, 59.9]);
+  assert.equal((await quoteSizes([{ ...sizedTiles[0], sizeId: undefined }])).status, 400);
+  assert.equal((await quoteSizes([{ ...sizedTiles[0], sizeId: '15x15' }])).status, 400);
+  assert.equal((await request('/api/admin/prices/porta-retrato-azulejo', {
+    method: 'PATCH', body: { sizeId: '10x10', priceCents: 1600 }, token: admin.token
+  })).status, 200);
+  assert.deepEqual((await (await quoteSizes(sizedTiles)).json()).unitPrices, [16, 59.9]);
+  const shirts = ['P', 'M', 'G', 'G1', 'G2', 'G3', 'G4'].map(sizeId => ({ productId: 'camiseta', quantity: 1, sizeId }));
+  const shirtPrices = (await (await quoteSizes(shirts)).json()).unitPrices;
+  assert.equal(shirtPrices.length, 7);
+  assert.equal(new Set(shirtPrices).size, 1);
+
   const deadlines = '/api/admin/production-days';
   const ceramicDeadline = deadlines + '/caneca-ceramica';
   assert.equal((await request(deadlines)).status, 401);
@@ -287,7 +304,7 @@ async function testCheckout(t, backend, mode = 'sandbox') {
   assert.equal((await changeDeadline(1.5)).status, 400);
   assert.equal((await changeDeadline(7)).status, 200);
   const mixed = await request('/api/shipping/quote', {
-    body: { items: [...items, { productId: 'camiseta', quantity: 1 }] }
+    body: { items: [...items, { productId: 'camiseta', quantity: 1, sizeId: 'G' }] }
   }).then(res => res.json());
   assert.equal(mixed.productionDays, 7);
   const stale = await request('/api/checkout/create-preference', {
@@ -470,6 +487,8 @@ async function testCheckout(t, backend, mode = 'sandbox') {
           assert.equal(await dialog.locator('.art-dialog-image').getAttribute('src'), mockup);
           await dialog.getByRole('button', { name: 'Aumentar quantidade' }).click();
           await dialog.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('3');
+          const size = dialog.getByLabel('Tamanho', { exact: true });
+          if (await size.isVisible()) await size.selectOption({ index: 1 });
           await dialog.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
           await page.locator('#customizerFeedback').getByText('3 unidades adicionadas ao carrinho.').waitFor();
           assert.equal(page.url(), original);
@@ -488,6 +507,7 @@ async function testCheckout(t, backend, mode = 'sandbox') {
         await page.locator('.art-card').nth(1).getByRole('button', { name: /^Adicionar ao carrinho/ }).click();
         const dialog = page.getByRole('dialog');
         const artId = await page.locator('.art-card').nth(1).getAttribute('data-art-id');
+        await dialog.getByLabel('Tamanho', { exact: true }).selectOption('G4');
         await dialog.getByRole('spinbutton', { name: 'Quantidade', exact: true }).fill('4');
         await dialog.getByRole('button', { name: 'Adicionar ao carrinho', exact: true }).click();
         assert.equal(await page.evaluate(async id => (await import('/js/app.js')).readCart()
@@ -572,8 +592,8 @@ async function testCheckout(t, backend, mode = 'sandbox') {
         await page.locator('#login-password').fill('fixture-password');
         await page.locator('#loginForm button').click();
         await page.waitForURL('**/pages/carrinho.html');
-        assert.equal(await page.locator('#cepInput').inputValue(), '68000-000');
         await page.locator('input[value="pac"]:checked').waitFor();
+        assert.equal(await page.locator('#cepInput').inputValue(), '68000-000');
         assert.equal(await page.locator('#deliveryAddress').isVisible(), true);
         await page.locator('.increase').click();
         assert.equal(await page.locator('.shipping-option').count(), 0);
@@ -698,5 +718,19 @@ async function testCheckout(t, backend, mode = 'sandbox') {
   assert.deepEqual(notificationsAfterRestart.map(response => response.status), [200, 200]);
   const confirmedAfterRestart = await request(`/api/orders/${personalId}`, { token: another }).then(response => response.json());
   assert.equal(confirmedAfterRestart.paymentStatus, 'approved');
+
+  const [tileArt] = await request('/api/product-arts/porta-retrato-azulejo').then(r => r.json());
+  const tileOrder = await request(preference, {
+    body: {
+      items: sizedTiles.map(item => ({ ...item, variationId: tileArt.id })),
+      shippingId: 'pickup', quotedTotal: 7590
+    }, token: another, headers: { 'Idempotency-Key': randomUUID() }
+  });
+  assert.equal(tileOrder.status, 200);
+  const { orderId: tileOrderId } = await tileOrder.json();
+  const storedTiles = await request(`/api/orders/${tileOrderId}`, { token: another }).then(r => r.json());
+  assert.deepEqual(storedTiles.items.map(item => [item.sizeId, item.unitPrice]), [['10x10', 16], ['20x20', 59.9]]);
+  const paymentRows = (await fs.readFile(requestsFile, 'utf8')).trim().split('\n').map(JSON.parse).at(-1).body.items;
+  assert.deepEqual(paymentRows.map(item => item.id), [`${tileArt.id}-10x10`, `${tileArt.id}-20x20`]);
 
 }

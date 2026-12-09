@@ -124,7 +124,7 @@ function renderProducts() {
             <p>${escapeHtml(product.description)}</p>
             <div class="product-footer">
               <div>
-                <div class="price">${product.price == null ? 'Preço sob consulta' : formatBRL(product.price)}</div>
+                <div class="price">${product.price == null ? 'Preço sob consulta' : `${product.sizePricing ? 'A partir de ' : ''}${formatBRL(product.price)}`}</div>
                 <div class="meta">${escapeHtml(product.category)} • ${escapeHtml(product.meta)}</div>
               </div>
             </div>

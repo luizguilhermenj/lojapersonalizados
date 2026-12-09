@@ -123,10 +123,18 @@ const productionOverrides = () => readData('production');
 const commerceSettings = () => readData('commerce');
 async function products() {
   const [overrides, { prices }] = await Promise.all([productionOverrides(), commerceSettings()]);
-  return readJson(FILES.products).map(product => ({
-    ...product, price: Object.hasOwn(prices, product.id) ? prices[product.id] / 100 : product.price,
-    productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
-  }));
+  return readJson(FILES.products).map(product => {
+    const basePrice = Object.hasOwn(prices, product.id) ? prices[product.id] / 100 : product.price;
+    const sizePricing = product.sizes?.some(size => size.price != null) ?? false;
+    const sizes = product.sizes?.map(size => ({
+      ...size, price: (prices[`${product.id}:${size.id}`] ?? ((size.price ?? basePrice) * 100)) / 100
+    }));
+    return {
+      ...product, ...(sizes && { sizes, sizePricing }),
+      price: sizePricing ? Math.min(...sizes.map(size => size.price)) : basePrice,
+      productionDays: Object.hasOwn(overrides, product.id) ? overrides[product.id] : defaultProductionDays
+    };
+  });
 }
 function cartProductionDays(cart) {
   const deadlines = cart.map(({ product }) => product.productionDays);
@@ -253,7 +261,12 @@ async function validateCart(items) {
     }
     const personalization = item.personalization == null ? null : parsePersonalization(item.personalization, product.id, item.variationId);
     if (item.personalization != null && !personalization) throw new CheckoutError('Personalização inválida.');
-    return { product, quantity: item.quantity, variationId: item.variationId, personalization };
+    const size = product.sizes?.find(option => option.id === item.sizeId);
+    if ((product.sizes || item.sizeId != null) && !size) {
+      throw new CheckoutError(`Escolha um tamanho válido para ${product.name}.`);
+    }
+    return { product: size ? { ...product, price: size.price } : product,
+      quantity: item.quantity, variationId: item.variationId, personalization, size };
   });
 }
 const correios = createCorreios();
@@ -915,7 +928,7 @@ async function createPreference(order) {
 
 async function resolveOrderItems(cart, ownerId) {
   const artLists = new Map();
-  return Promise.all(cart.map(async ({ product, quantity, variationId, personalization }) => {
+  return Promise.all(cart.map(async ({ product, quantity, variationId, personalization, size }) => {
     const file = personalization && artworkFile(ARTWORK_DIR, ownerId, personalization.uploadId);
     if (file && !(neonData ? await neonData.hasArtwork(artworkKey(file)) : fs.existsSync(file))) {
       throw new CheckoutError('Arquivo da personalização indisponível. Envie a imagem novamente na página da caneca.');
@@ -930,9 +943,10 @@ async function resolveOrderItems(cart, ownerId) {
     }
     return {
       productId: product.id,
-      name: [product.name, art?.name, personalization && (art ? 'Foto personalizada' : 'Arte própria')].filter(Boolean).join(' • '),
+      name: [product.name, size?.label, art?.name, personalization && (art ? 'Foto personalizada' : 'Arte própria')].filter(Boolean).join(' • '),
       quantity, unitPrice: product.price, image: art?.image ?? product.image,
       ...(art && { variationId: art.id }),
+      ...(size && { sizeId: size.id, sizeLabel: size.label }),
       ...(personalization && { personalization })
     };
   }));
@@ -996,7 +1010,7 @@ app.post('/api/checkout/create-preference', auth, limitCheckout, route(async (re
       } });
     }
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
-      cart.map(item => [item.product.id, item.quantity, item.variationId || null, ...(item.personalization ? [item.personalization] : [])]),
+      cart.map(item => [item.product.id, item.quantity, item.variationId || null, ...(item.size ? [item.size.id] : []), ...(item.personalization ? [item.personalization] : [])]),
       shippingId, selected.id === 'pickup' ? null : quote.cep, delivery, ...(promotion ? [promotion.code] : [])
     ])).digest('hex');
     let order = (await orders()).find(item => item.customer.id === req.user.id && item.checkoutKey === key);
@@ -1063,19 +1077,24 @@ app.post('/api/orders/:id/sync-payment', auth, ownOrder, limitPaymentSync, route
 app.get('/api/admin/commerce', auth, adminOnly, route(async (req, res) => {
   const { coupons } = await commerceSettings();
   res.json({
-    products: (await products()).map(({ id, name, price }) => ({ id, name, price })),
+    products: (await products()).map(({ id, name, price, sizes, sizePricing }) => ({ id, name, price, sizes, sizePricing })),
     coupons: Object.values(coupons),
     ephemeral: process.env.RENDER === 'true' && !durableStore
   });
 }));
 app.patch('/api/admin/prices/:productId', auth, adminOnly, route(async (req, res) => {
-  const { priceCents } = req.body || {};
+  const { priceCents, sizeId } = req.body || {};
   if (!Number.isInteger(priceCents) || priceCents < 1 || priceCents > 10000000) {
     return res.status(400).json({ error: 'Informe um preço entre R$ 0,01 e R$ 100.000,00.' });
   }
   const product = (await products()).find(item => item.id === req.params.productId);
   if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
-  await mutateData('commerce', settings => { settings.prices[product.id] = priceCents; });
+  const size = product.sizes?.find(option => option.id === sizeId);
+  if (product.sizePricing ? !size : sizeId != null) {
+    return res.status(400).json({ error: 'Escolha uma opção válida para editar esse preço.' });
+  }
+  const priceKey = size ? `${product.id}:${size.id}` : product.id;
+  await mutateData('commerce', settings => { settings.prices[priceKey] = priceCents; });
   res.json({ price: priceCents / 100 });
 }));
 app.put('/api/admin/coupons/:code', auth, adminOnly, route(async (req, res) => {
