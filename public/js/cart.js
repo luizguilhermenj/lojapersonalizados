@@ -30,6 +30,7 @@ const checkout = document.getElementById('checkoutBtn');
 const feedback = document.getElementById('cartFeedback');
 const review = document.getElementById('orderReview');
 const reviewDetails = document.getElementById('reviewDetails');
+const confirmCheckout = document.getElementById('confirmCheckout');
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const modePending = shippingMode !== 'sandbox' && shippingMode !== 'loja';
 if (modePending) {
@@ -53,7 +54,7 @@ const returnDraftKey = 'artize_cart_login_draft';
 
 function goToLogin() {
   sessionStorage.setItem(returnDraftKey, JSON.stringify({ cep: cep.value, shippingId: selectedShipping?.id, coupon: appliedCoupon }));
-  location.assign(loginPath(sandboxShipping ? '/pages/carrinho.html?melhor-envio=sandbox' : '/pages/carrinho.html'));
+  location.assign(loginPath(location.pathname + location.search));
 }
 
 function showMessage(message, style = '') {
@@ -90,7 +91,7 @@ function invalidateQuote() {
 
 function recalculateCart() {
   invalidateQuote();
-  if (openingCheckout || !readCart().length || !/^\d{5}-\d{3}$/.test(cep.value)) return;
+  if (openingCheckout || !readCart().length) return;
   quotePending = true;
   updateTotals();
   showMessage('Recalculando frete…');
@@ -201,7 +202,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
     const result = await api(sandboxShipping ? '/api/melhor-envio/quote' : '/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cep: cep.value, items: requestItems(readCart()), coupon: requestedCoupon })
+      body: JSON.stringify({ cep: /^\d{5}-\d{3}$/.test(cep.value) ? cep.value : '', items: requestItems(readCart()), coupon: requestedCoupon })
     });
     if (revision !== quoteRevision) return;
     quote = result;
@@ -249,9 +250,16 @@ removeCoupon.addEventListener('click', () => {
   }
   calculateQuote(selectedShipping?.id, '');
 });
-quoteButton.addEventListener('click', () => calculateQuote());
+function quoteDelivery() {
+  if (!/^\d{5}-\d{3}$/.test(cep.value)) {
+    showMessage('Informe um CEP de 8 dígitos para calcular a entrega.', 'error');
+    return;
+  }
+  calculateQuote();
+}
+quoteButton.addEventListener('click', quoteDelivery);
 cep.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !quoteButton.disabled) calculateQuote();
+  if (event.key === 'Enter' && !quoteButton.disabled) quoteDelivery();
 });
 
 options.addEventListener('change', event => {
@@ -262,21 +270,25 @@ options.addEventListener('change', event => {
   updateTotals();
 });
 
+function selectedProductionDays() {
+  return selectedShipping.id === 'pickup' && quote.productionDays != null
+    ? quote.productionDays - (quote.productionExtraDays ?? 0)
+    : quote.productionDays;
+}
+
 checkout.addEventListener('click', () => {
   if (openingCheckout || quotePending) return;
-  const session = getSession();
-  if (!session) {
-    goToLogin();
-    return;
-  }
   const cart = readCart();
   if (!cart.length || !selectedShipping) {
-    showMessage('Calcule o frete e selecione uma opção.', 'error');
+    showMessage('Escolha retirar em mãos ou calcule o frete para entrega.', 'error');
     return;
   }
+  if (!getSession()) return goToLogin();
   if (!address.hidden && ![...address.querySelectorAll('input')].every(input => input.reportValidity())) return;
   const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
   const toDoor = selectedShipping.id !== 'pickup';
+  const productionDays = selectedProductionDays();
+  confirmCheckout.textContent = sandboxShipping && toDoor ? 'Concluir simulação de frete' : 'Ir para pagamento';
   const destination = toDoor
     ? [formAddress.street, formAddress.number, formAddress.district, formAddress.city, formAddress.complement, cep.value].filter(Boolean).join(', ')
     : 'Retirada em Londrina/PR';
@@ -296,7 +308,7 @@ checkout.addEventListener('click', () => {
       <small>${item.quantity} × ${BRL.format(quote.unitPrices[index])}</small></div></li>`).join('')}</ul>
     <dl class="review-totals">
       <div><dt>Recebimento</dt><dd>${escapeHtml(selectedShipping.label)} · ${escapeHtml(destination)}</dd></div>
-      <div><dt>Produção</dt><dd>${quote.productionDays ? `Até ${businessDays(quote.productionDays)} após confirmação do pagamento` : 'Prazo a confirmar com a loja'}</dd></div>
+      <div><dt>Produção</dt><dd>${productionDays ? `Até ${businessDays(productionDays)} após confirmação do pagamento` : 'Prazo a confirmar com a loja'}</dd></div>
       ${toDoor ? `<div><dt>Transporte</dt><dd>Até ${businessDays(selectedShipping.days)} após postagem</dd></div>` : ''}
       <div><dt>Subtotal</dt><dd>${BRL.format(quote.subtotal)}</dd></div>
       ${quote.discount ? `<div><dt>Desconto</dt><dd>${escapeHtml(quote.couponCode)} · − ${BRL.format(quote.discount)}</dd></div>` : ''}
@@ -317,7 +329,7 @@ review.addEventListener('close', async () => {
     items: requestItems(cart), shippingId: selectedShipping.id,
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
     address: address.hidden ? null : formAddress,
-    quotedProductionDays: quote.productionDays,
+    quotedProductionDays: selectedProductionDays(),
     ...(sandboxShipping && { quotedShippingDays: selectedShipping.days }),
     coupon: appliedCoupon,
     quotedTotal: Math.round((quote.subtotal - quote.discount + selectedShipping.price) * 100)
@@ -336,7 +348,7 @@ review.addEventListener('close', async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: payload
     });
     if (sandboxShipping && data.sandbox === true) {
-      showMessage(`Teste Sandbox validado. Total de ${BRL.format(data.total)} com ${data.shipping.label}.`, 'success');
+      showMessage(`Simulação concluída. Total de ${BRL.format(data.total)} com ${data.shipping.label}. Nenhuma cobrança foi gerada.`, 'success');
       return;
     }
     sessionStorage.setItem(`artize_checkout_cart:${data.orderId}`, JSON.stringify({ userId: session.user.id, items: requestItems(cart) }));
@@ -362,7 +374,6 @@ const savedDestination = shippingMode === 'sandbox' ? '19802-001' : sessionStora
 if (sandboxShipping) {
   const banner = document.getElementById('sandboxShippingNotice');
   banner.hidden = false;
-  document.getElementById('confirmCheckout').textContent = 'Validar total Sandbox';
 }
 if (/^\d{5}-\d{3}$/.test(savedDestination ?? '')) cep.value = savedDestination;
 renderCart();
@@ -372,7 +383,7 @@ if (returnDraft && getSession()) {
   try {
     const saved = JSON.parse(returnDraft);
     cep.value = typeof saved?.cep === 'string' ? saved.cep : '';
-    if (readCart().length && (cep.value || saved?.shippingId || saved?.coupon)) calculateQuote(saved.shippingId, saved.coupon || '');
+    calculateQuote(saved?.shippingId, saved?.coupon || '');
   } catch { recalculateCart(); }
 } else {
   recalculateCart();

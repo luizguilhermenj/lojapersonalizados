@@ -290,15 +290,19 @@ const melhorEnvio = createMelhorEnvio({
   })
 });
 
+const pickupShipping = { id: 'pickup', label: 'Retirar em mãos', price: 0, days: 1, regionLabel: 'Retirada em Londrina/PR' };
+
 async function sandboxShippingQuote(cep, cart, discover = false) {
-  const destination = cepToRegion(cep);
   const productionDays = cartProductionDays(cart);
+  const pickupQuote = { origin: 'Londrina/PR', options: [pickupShipping], productionDays };
+  if (cep == null || (typeof cep === 'string' && !cep.trim())) return pickupQuote;
+  const destination = cepToRegion(cep);
   const parcels = packCart(cart, activePackaging(await commerceSettings()));
-  const quote = { ...destination, origin: 'Melhor Envio Sandbox', options: [], productionDays };
+  const quote = { ...pickupQuote, ...destination };
   if (!parcels) return { ...quote, notice: 'Confira as medidas dos produtos. O pedido precisa caber em uma caixa.' };
   try {
     const result = await melhorEnvio.quote(destination.cep, parcels[0], productSubtotal(cart), { discover });
-    return { ...quote, ...result, packageSummary: parcels[0],
+    return { ...quote, ...result, options: [...result.options, pickupShipping], packageSummary: parcels[0],
       productionDays: productionDays == null ? null : productionDays + result.productionExtraDays,
       notice: result.options.length ? 'Cotação Sandbox. O total pode ser conferido sem cobrança.' : 'Nenhuma modalidade Sandbox disponível para este pedido.' };
   } catch (error) {
@@ -311,11 +315,10 @@ async function sandboxShippingQuote(cep, cart, discover = false) {
 
 async function shippingQuote(cep, items) {
   const origin = 'Londrina/PR';
-  const pickup = { id: 'pickup', label: 'Retirar na loja', price: 0, days: 1, regionLabel: 'Retirada em Londrina/PR' };
-  if (cep == null || (typeof cep === 'string' && !cep.trim())) return { origin, options: [pickup] };
+  if (cep == null || (typeof cep === 'string' && !cep.trim())) return { origin, options: [pickupShipping] };
 
   const destination = cepToRegion(cep);
-  const quote = { origin, ...destination, options: [pickup] };
+  const quote = { origin, ...destination, options: [pickupShipping] };
   const settings = await commerceSettings();
   const parcels = packCart(items, activePackaging(settings));
   if (!parcels) return { ...quote, notice: 'Não foi possível acomodar o pedido em uma caixa dentro dos limites de postagem. Consulte a loja ou selecione retirada.' };
@@ -337,7 +340,7 @@ async function shippingQuote(cep, items) {
   try {
     const options = await correios.quote(destination.cep, parcels);
     return options.length ? {
-      ...quote, packageSummary, options: [pickup, ...options.map(option => ({
+      ...quote, packageSummary, options: [pickupShipping, ...options.map(option => ({
         ...option, regionLabel: '1 volume · prazo após postagem'
       }))]
     } : fallback;

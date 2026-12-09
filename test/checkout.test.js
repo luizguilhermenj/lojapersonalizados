@@ -96,7 +96,7 @@ async function testCheckout(t, backend) {
         if (url.pathname.startsWith('/token/')) return Response.json({ token: 'correios-fixture' });
         if (url.pathname.startsWith('/preco/')) {
           return Response.json(body.parametrosProduto.map(row => {
-            if (row.psObjeto !== '920' || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86041346') {
+            if (!['500', '920'].includes(row.psObjeto) || row.altura !== '15' || row.tpObjeto !== '2' || row.cepOrigem !== '86041346') {
               throw new Error('Incorrect parcel');
             }
             return { coProduto: row.coProduto, nuRequisicao: row.nuRequisicao, pcFinal: row.coProduto === '03298' ? '21,55' : '35,80' };
@@ -195,6 +195,9 @@ async function testCheckout(t, backend) {
     assert.equal((await request('/api/admin/melhor-envio', { token })).status, 403);
     const preview = await request(endpoint, { body: input }).then(r => r.json());
     assert.equal(preview.options[0].price, 24.9);
+    assert.equal(preview.options.find(option => option.id === 'pickup').price, 0);
+    const pickup = await request(endpoint, { body: { items } }).then(r => r.json());
+    assert.deepEqual(pickup.options.map(option => option.id), ['pickup']);
     const single = await request(endpoint, { body: { ...input, items: [{ ...items[0], quantity: 1 }] }, token: admin.token }).then(r => r.json());
     // With a registered box, one protected mug plus the box weighs 500 g.
     assert.equal(single.options[0].price, 14.9);
@@ -216,7 +219,7 @@ async function testCheckout(t, backend) {
     assert.equal((await request('/api/orders/my', { token: admin.token }).then(r => r.json())).length, 0);
     for (const [cep, message] of [['19802002', /Nenhuma modalidade/], ['19802003', /demorou/]]) {
       const result = await request(endpoint, { body: { ...input, cep }, token: admin.token }).then(r => r.json());
-      assert.deepEqual(result.options, []);
+      assert.deepEqual(result.options.map(option => option.id), ['pickup']);
       assert.match(result.notice, message);
     }
     assert.equal((await request(endpoint, { body: { ...input, cep: '123' }, token: admin.token })).status, 400);
@@ -554,9 +557,10 @@ async function testCheckout(t, backend) {
         await page.locator('.increase').click();
         assert.equal(await page.locator('.shipping-option').count(), 0);
         assert.equal(await page.locator('#deliveryAddress').isVisible(), false);
+        await page.goto(base + '/pages/carrinho.html?melhor-envio=sandbox');
         await page.locator('#cepInput').fill('');
-        await page.locator('#quoteShippingBtn').click();
         await page.locator('input[value="pickup"]:checked').waitFor();
+        assert.equal(await page.locator('#deliveryAddress').isVisible(), false);
         await page.getByLabel('Cupom de desconto').fill('teste');
         await page.getByRole('button', { name: 'Aplicar cupom' }).click();
         await page.locator('#discountLabel').getByText('Cupom TESTE').waitFor();
