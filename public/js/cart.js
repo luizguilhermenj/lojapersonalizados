@@ -212,7 +212,7 @@ async function calculateQuote(preferredShippingId = selectedShipping?.id ?? pref
     couponInput.value = appliedCoupon;
     options.innerHTML = quote.options.map(option => `<label class="shipping-option">
       <input type="radio" name="shipping" value="${escapeHtml(option.id)}">
-      ${option.logo ? `<img src="${escapeHtml(option.logo)}" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">` : ''}
+      ${option.logo ? `<img src="${escapeHtml(option.logo)}" alt="" width="44" height="32" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <div><strong>${escapeHtml(option.label)} · ${BRL.format(option.price)}</strong>
       <small>${escapeHtml(option.regionLabel)} • até ${option.days} dias úteis</small></div>
     </label>`).join('');
