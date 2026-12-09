@@ -37,6 +37,7 @@
     <div class="stack compact"><label>CEP de destino<input id="cepInput" inputmode="numeric" autocomplete="postal-code" maxlength="9" class="field" placeholder="00000-000"></label><button id="quoteShippingBtn" class="ghost-btn" type="button">Calcular frete</button><div id="shippingOptions" class="stack compact"></div><p id="sandboxShippingNotice" class="feedback info" hidden>O Melhor Envio está em modo de teste. Fretes cotados aqui são simulações. Para comprar com retirada em mãos, selecione essa opção.</p><div id="shippingEstimate" class="stack compact" hidden></div></div>
     <fieldset id="deliveryAddress" hidden>
       <legend>Endereço de entrega</legend>
+      <p id="addressLookupStatus" class="feedback" role="status" hidden></p>
       <div class="stack compact">
         <label>Rua<input class="field" name="street" autocomplete="address-line1" maxlength="120" required></label>
         <label>Número<input class="field" name="number" maxlength="120" required></label>

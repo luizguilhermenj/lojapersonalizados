@@ -830,6 +830,26 @@ const quoteCart = useMelhorEnvio => route(async (req, res, next) => {
   }
 });
 app.post('/api/shipping/quote', limitQuotes, quoteCart(false));
+app.get('/api/address/cep/:cep', rateLimit(30, 60000, req => req.ip), route(async (req, res) => {
+  const { cep } = req.params;
+  if (!/^\d{8}$/.test(cep)) return res.status(400).json({ error: 'Informe um CEP com 8 dígitos.' });
+  try {
+    const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
+      redirect: 'error', signal: AbortSignal.timeout(3500)
+    });
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (result?.erro === true || result?.erro === 'true') {
+      return res.status(404).json({ error: 'CEP não encontrado. Preencha o endereço manualmente.' });
+    }
+    const clean = value => typeof value === 'string' ? value.trim().slice(0, 120) : '';
+    const city = clean(result?.localidade);
+    if (!city) throw new Error();
+    res.json({ street: clean(result.logradouro), district: clean(result.bairro), city });
+  } catch {
+    res.status(503).json({ error: 'Consulta de CEP indisponível. Preencha o endereço manualmente.' });
+  }
+}));
 app.get('/api/melhor-envio/status', route(async (_req, res) => {
   const status = await melhorEnvio.status();
   res.set('Cache-Control', 'no-store').json({ active: status.configured && status.connected && status.options.enabled, mode: status.mode });

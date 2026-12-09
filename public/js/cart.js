@@ -27,6 +27,8 @@ const options = document.getElementById('shippingOptions');
 const estimatePanel = document.getElementById('shippingEstimate');
 const address = document.getElementById('deliveryAddress');
 const checkout = document.getElementById('checkoutBtn');
+const addressLookupStatus = document.getElementById('addressLookupStatus');
+const addressFields = [...address.querySelectorAll('input')];
 const feedback = document.getElementById('cartFeedback');
 const review = document.getElementById('orderReview');
 const reviewDetails = document.getElementById('reviewDetails');
@@ -51,6 +53,9 @@ let quotePending = false;
 let appliedCoupon = '';
 let quoteTimer;
 let preferredDelivery;
+let addressCep;
+let addressLoaded = false;
+let addressRequest;
 const destinationKey = 'artize_shipping_destination';
 const returnDraftKey = 'artize_cart_login_draft';
 
@@ -180,6 +185,44 @@ cartItems.addEventListener('click', event => {
     changeQuantity(key, action === 'increase' ? 1 : -1);
   }
 });
+async function fillAddressFromCep() {
+  const destination = cep.value;
+  if (!/^\d{5}-\d{3}$/.test(destination)) {
+    addressRequest?.abort();
+    addressLookupStatus.hidden = true;
+    return;
+  }
+  if (addressCep !== destination) {
+    addressRequest?.abort();
+    if (addressCep) addressFields.forEach(field => { field.value = ''; });
+    addressCep = destination;
+    addressLoaded = false;
+  }
+  if (addressLoaded || (addressRequest && !addressRequest.signal.aborted)) return;
+
+  const request = new AbortController();
+  addressRequest = request;
+  addressLookupStatus.hidden = false;
+  addressLookupStatus.textContent = 'Buscando endereço pelo CEP…';
+  try {
+    const result = await api(`/api/address/cep/${destination.replace('-', '')}`, { signal: request.signal });
+    if (request.signal.aborted || cep.value !== destination) return;
+    for (const field of addressFields) {
+      if (!field.value.trim() && Object.hasOwn(result, field.name)) field.value = result[field.name];
+    }
+    addressLoaded = true;
+    addressLookupStatus.textContent = 'Confira os dados e preencha os campos que faltam.';
+  } catch (error) {
+    if (!request.signal.aborted && cep.value === destination) {
+      addressLookupStatus.textContent = error.status === 404
+        ? 'CEP não encontrado. Preencha o endereço manualmente.'
+        : 'Não foi possível buscar o endereço. Preencha os campos manualmente.';
+    }
+  } finally {
+    if (addressRequest === request) addressRequest = undefined;
+  }
+}
+
 cep.addEventListener('input', () => {
   const digits = cep.value.replace(/\D/g, '').slice(0, 8);
   cep.value = digits.length > 5 ? digits.slice(0, 5) + '-' + digits.slice(5) : digits;
@@ -188,6 +231,7 @@ cep.addEventListener('input', () => {
     else sessionStorage.removeItem(destinationKey);
   }
   showMessage('');
+  fillAddressFromCep();
   recalculateCart();
 });
 window.addEventListener('storage', event => {
@@ -285,6 +329,7 @@ function quoteDelivery() {
     showMessage('Informe um CEP de 8 dígitos para calcular a entrega.', 'error');
     return;
   }
+  fillAddressFromCep();
   calculateQuote();
 }
 quoteButton.addEventListener('click', quoteDelivery);
@@ -314,8 +359,8 @@ checkout.addEventListener('click', () => {
     return;
   }
   if (!getSession()) return goToLogin();
-  if (!address.hidden && ![...address.querySelectorAll('input')].every(input => input.reportValidity())) return;
-  const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
+  if (!address.hidden && !addressFields.every(input => input.reportValidity())) return;
+  const formAddress = Object.fromEntries(addressFields.map(input => [input.name, input.value.trim()]));
   const toDoor = selectedShipping.id !== 'pickup';
   const productionDays = selectedProductionDays();
   confirmCheckout.textContent = selectedShipping.id.startsWith('me-sandbox-') ? 'Concluir simulação de frete' : 'Ir para pagamento';
@@ -355,7 +400,7 @@ review.addEventListener('close', async () => {
   const session = getSession();
   if (!session) return goToLogin();
   const cart = readCart();
-  const formAddress = Object.fromEntries([...address.querySelectorAll('input')].map(input => [input.name, input.value.trim()]));
+  const formAddress = Object.fromEntries(addressFields.map(input => [input.name, input.value.trim()]));
   const payload = JSON.stringify({
     items: requestItems(cart), shippingId: selectedShipping.id,
     cep: selectedShipping.id === 'pickup' ? '' : cep.value.trim(),
@@ -419,6 +464,8 @@ if (returnDraft && getSession()) {
 } else {
   recalculateCart();
 }
+
+if (readCart().length) fillAddressFromCep();
 
 if (readCart().some(item => !item.sizeId)) {
   api('/api/products').then(catalog => {

@@ -81,6 +81,12 @@ async function testCheckout(t, backend, mode = 'sandbox') {
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
+      if (url.hostname === 'viacep.com.br') {
+        if (url.pathname.includes('01001000')) return Response.json({ logradouro: 'Praça da Sé', bairro: 'Sé', localidade: 'São Paulo', complemento: 'ignorar' });
+        if (url.pathname.includes('68000000')) return Response.json({ logradouro: '', bairro: '', localidade: 'Santarém' });
+        if (url.pathname.includes('99999999')) return Response.json({ erro: true });
+        return new Response(null, { status: 503 });
+      }
       if (url.hostname.endsWith('.neon.tech')) return realFetch(${JSON.stringify(databaseEndpoint)}, options);
       if (url.hostname === ${JSON.stringify(mode === 'production' ? 'melhorenvio.com.br' : 'sandbox.melhorenvio.com.br')}) {
         if (url.pathname === '/oauth/token') return Response.json({
@@ -170,6 +176,14 @@ async function testCheckout(t, backend, mode = 'sandbox') {
       ...(body !== undefined && { body: JSON.stringify(body) })
     });
   }
+  assert.deepEqual(await request('/api/address/cep/01001000').then(r => r.json()),
+    { street: 'Praça da Sé', district: 'Sé', city: 'São Paulo' });
+  assert.deepEqual(await request('/api/address/cep/68000000').then(r => r.json()),
+    { street: '', district: '', city: 'Santarém' });
+  assert.equal((await request('/api/address/cep/123')).status, 400);
+  assert.equal((await request('/api/address/cep/99999999')).status, 404);
+  assert.equal((await request('/api/address/cep/19802001')).status, 503);
+
   const registration = { name: 'Cliente Teste', email: 'validation@example.test', password: 'fixture-password' };
   assert.equal((await request('/api/auth/register', { body: registration })).status, 400);
   assert.equal((await request('/api/auth/register', { body: { ...registration, phone: '123456' } })).status, 400);
@@ -595,9 +609,16 @@ async function testCheckout(t, backend, mode = 'sandbox') {
         await page.locator('input[value="pac"]:checked').waitFor();
         assert.equal(await page.locator('#cepInput').inputValue(), '68000-000');
         assert.equal(await page.locator('#deliveryAddress').isVisible(), true);
+        await page.getByText('Confira os dados e preencha os campos que faltam.').waitFor();
+        assert.equal(await page.getByLabel('Cidade', { exact: true }).inputValue(), 'Santarém');
+        assert.equal(await page.getByLabel('Rua', { exact: true }).inputValue(), '');
+        assert.equal(await page.getByLabel('Número', { exact: true }).inputValue(), '');
+        await page.getByLabel('Rua', { exact: true }).fill('Rua informada pelo comprador');
         await page.locator('.increase').click();
         assert.equal(await page.locator('.shipping-option').count(), 0);
         assert.equal(await page.locator('#deliveryAddress').isVisible(), false);
+        await page.locator('input[value="pac"]:checked').waitFor();
+        assert.equal(await page.getByLabel('Rua', { exact: true }).inputValue(), 'Rua informada pelo comprador');
         await page.goto(base + '/pages/carrinho.html?melhor-envio=sandbox');
         await page.locator('#cepInput').fill('');
         await page.locator('input[value="pickup"]:checked').waitFor();
